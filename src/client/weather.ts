@@ -7,14 +7,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export function setWeather(w: Weather): void {
   if (w !== kind || !bits.length) {
     kind = w;
-    const n = { clear: 0, cloud: 0, wind: 16, snow: 46, rain: 60, fog: 7, storm: 110 }[w];
+    const n = { clear: 0, cloud: 0, wind: 16, snow: 46, rain: 60, fog: 7, storm: 210 }[w];
     bits = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), s: Math.random(), v: 0.6 + Math.random() * 0.7 }));
   }
   if (!frame) frame = requestAnimationFrame(tick);
 }
 function tick(now: number): void {
   frame = 0;
-  const c = document.querySelector<HTMLCanvasElement>('#fx');
+  const c = [...document.querySelectorAll<HTMLCanvasElement>('#fx')].at(-1);
   if (!c) return;
   const w = (c.width = c.clientWidth), h = (c.height = c.clientHeight), g = c.getContext('2d')!, dt = calm.matches ? 0 : Math.min(0.05, (now - last) / 1000);
   last = now;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, newCampaign, Refusal } from '../../src/game/engine';
+import { act, giftsOf, newCampaign, Refusal } from '../../src/game/engine';
 import { monthOf } from '../../story';
 import type { Campaign } from '../../src/game/types';
 import type { Weather } from '../../src/shared/types';
@@ -53,6 +53,13 @@ describe('규칙', () => {
   it('실패한 다음 달에는 자원을 더 준다', () => {
     const begin = (result: 'success' | 'partial') => { const c = playing(); c.phase = 'diary'; c.diaries = [{ month: 1, title: '', result, lines: [], facts: [], island: { month: 1, buildings: [], places: [], props: {}, folk: [] } }]; act(c, 0, { t: 'ready', on: true }); act(c, 1, { t: 'ready', on: true }); return Object.values(c.m!.stock).reduce((a, b) => a + b); };
     expect(begin('partial')).toBeGreaterThan(begin('success'));
+  });
+  it('받은 것의 까닭을 모두 더하면 실제로 더 받은 자원과 같다', () => {
+    const c = playing(); c.phase = 'diary'; c.bonds = { v1: 2, v4: 3 }; c.choices = [{ month: 1, id: monthOf(1)!.choice.options[0].id, votes: ['open', 'open'] }];
+    c.diaries = [{ month: 1, title: '', result: 'partial', lines: [], facts: [], island: { month: 1, buildings: [], places: [], props: {}, folk: [] } }];
+    act(c, 0, { t: 'ready', on: true }); act(c, 1, { t: 'ready', on: true });
+    const gifts = giftsOf(c), start = monthOf(2)!.start; expect(gifts.map((g) => g.from)).toEqual(['relief', 'choice', 'v1', 'v4']);
+    for (const k of ['wood', 'stone', 'fish', 'oil'] as const) expect(c.m!.stock[k]).toBe(start[k] + gifts.reduce((a, g) => a + (g.get[k] ?? 0), 0));
   });
   it('이달의 규칙이 적용된다', () => {
     for (const [month, sky] of [[2, 'snow'], [3, 'fog']] as const) {

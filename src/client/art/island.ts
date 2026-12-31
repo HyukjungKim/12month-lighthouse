@@ -5,7 +5,7 @@ import { figure } from './people';
 
 export const W = 800, H = 700;
 /** 건물 자리. 뒤에서 앞 순서로 그린다. 앞으로 늘어날 자리도 비워 둔다. */
-const SLOT: Record<string, [number, number, number]> = {
+export const SLOT: Record<string, [number, number, number]> = {
   belfry: [392, 338, 0.86], workshop: [262, 398, 0.98], cellar: [508, 384, 0.92], shelter: [394, 446, 1], smithy: [566, 474, 0.96], dryer: [220, 508, 1.04], pier: [118, 592, 0.98],
 };
 /** 이름 붙인 곳. 화면의 이름표도 이 자리를 쓴다. */

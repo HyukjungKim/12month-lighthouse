@@ -3,19 +3,22 @@ import '@fontsource/gowun-batang/400.css';
 import '@fontsource/gowun-batang/700.css';
 import '@fontsource/gaegu/700.css';
 import './style.css';
+import credits from './sound/credits.json';
 import cover from './cover.webp';
 import type { ServerMessage } from '../shared/protocol';
-import type { Action, Diary, GameView, GoalView, Island, Page, PlayView, Res } from '../shared/types';
+import type { Action, Diary, GameView, GoalView, Island, Page, PlayView, Res, RoundResult } from '../shared/types';
 import { ICON, RES_ICON, WEATHER_ICON, WEATHER_NAME } from './art/icons';
 import { paintOf } from './art/brush';
 import { thumb } from './art/houses';
-import { SPOTS } from './art/island';
+import { SLOT, SPOTS } from './art/island';
 import { diaryImage, image, keyOf, picture, STAMP, type Art } from './art/paint';
 import { portrait } from './art/people';
 import { esc, morph } from './dom';
 import { connect, currentRoom, forgetCurrent, forgetLast, lastRoom, remember, type Link, type LinkState } from './net';
+import { ambience, isMuted, setMuted, sfx, type SoundName } from './sound';
 import { setWeather } from './weather';
 
+const CREDITS = credits as { use: string; title: string; by: string; license: string; licenseUrl: string; page: string }[];
 const app = document.querySelector<HTMLElement>('#app')!, toastBox = document.querySelector<HTMLElement>('#toast')!;
 const NAME: Record<Res, string> = { wood: '나무', stone: '돌', fish: '물고기', oil: '등유' };
 const RES: Res[] = ['wood', 'stone', 'fish', 'oil'];
@@ -24,6 +27,12 @@ const WAIT = '상대를 기다리고 있어요';
 /** 읽은 이야기를 폰에 적어 두어 새로고침해도 다시 띄우지 않는다 */
 function readSeen(): Set<string> { try { return new Set(JSON.parse(localStorage.getItem('lighthouse-12:seen') ?? '[]') as string[]); } catch { return new Set(); } }
 function markSeen(key: string): void { ui.seen.add(key); try { localStorage.setItem('lighthouse-12:seen', JSON.stringify([...ui.seen].slice(-60))); } catch { /* 저장하지 못해도 계속한다 */ } }
+/** 폭풍 장면. 끝날 때까지 다른 종이는 기다린다 */
+interface Show { last: RoundResult; before: Island; after: Island; lit: boolean }
+let show: Show | null = null, showTimers: number[] = [];
+const BLOW = 1700, SHOW = 4200;
+/** 창고 숫자 위로 떠오르는 변화와, 짓거나 고친 자리의 먼지 */
+const fx = { n: 0, delta: {} as Partial<Record<Res, number>>, spot: '', hope: 0 };
 /** 보냈지만 아직 답을 받지 못한 행동의 번호와, 빠르게 이어 누른 행동 */
 let sent: number | null = null, queue: { round: number; action: Action }[] = [];
 let link: Link | null = null, state: LinkState = 'connecting', view: GameView | null = null, room = '';
@@ -47,7 +56,7 @@ function home(): string {
   <section class="desk">${ui.notice ? `<p class="notice">${esc(ui.notice)}</p>` : ''}
   ${last ? btn('resume', `${esc(last)}번 섬 이어하기`, 'main') : ''}${btn('create', '새 섬 시작하기', last ? '' : 'main', ui.busy)}
   <form data-form="join" class="row"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리"><button class="btn">들어가기</button></form>
-  ${btn('sheet:restore', '복구 코드로 불러오기', 'text')}</section></main>`;
+  <div class="small-row">${btn('sheet:restore', '복구 코드로 불러오기', 'text')}${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기', 'text')}</div></section></main>`;
 }
 function restoreSheet(): string {
   return `<h2>복구 코드로 불러오기</h2><p>저장해 둔 코드를 모두 붙여 넣거나 파일을 고르세요. 새 방이 만들어지고, 예전 방은 그대로 남아요.</p><form data-form="restore"><textarea id="restore" rows="5" placeholder="DEUNGDAE1-…" aria-label="복구 코드"></textarea><label class="btn file">파일 고르기<input type="file" id="restore-file" accept=".txt,text/plain"></label><button class="btn main" ${ui.busy ? 'disabled' : ''}>불러오기</button></form>`;
@@ -72,15 +81,16 @@ function reader(v: GameView, pages: Page[], end: string, key: string): string {
 }
 const readyBtn = (v: GameView, label: string) => v.ready[v.seat] ? `<button class="btn main waiting" data-act="ready:0">${WAIT}</button>` : btn('ready:1', label + (v.ready[1 - v.seat] ? ' (상대는 준비됐어요)' : ''), 'main');
 function intro(v: GameView): string {
+  const gifts = v.gifts.length ? `<div class="gifts"><b>문 앞에 놓인 것들</b>${v.gifts.map((g) => `<div>${g.from === 'choice' ? `<span class="wico">${ICON.lamp}</span>` : g.from === 'relief' ? `<span class="wico">${ICON.heart}</span>` : `<span class="face">${portrait(g.from)}</span>`}<p>${g.from === 'choice' ? `지난달의 선택, “${esc(g.name)}”` : g.from === 'relief' ? '힘들었던 지난달을 본 이웃들' : `가까워진 ${esc(g.name)}`}</p><em>${RES.filter((k) => g.get[k]).map((k) => `${RES_ICON[k]}+${g.get[k]}`).join(' ')}</em></div>`).join('')}</div>` : '';
   const rule = v.rule ? `<div class="rule"><b>이달의 새 규칙: ${esc(v.rule.title)}</b>${esc(v.rule.text)}</div>` : v.month === 1 ? btn('sheet:rules', '규칙 먼저 보기') : '';
-  return `<header class="month"><small>${esc(v.season)}</small><h2>${v.month}월 <span>${esc(v.title)}</span></h2></header>${reader(v, v.pages, rule + readyBtn(v, `${v.month}월을 시작하기`), `intro${v.month}`)}`;
+  return `<header class="month"><small>${esc(v.season)}</small><h2>${v.month}월 <span>${esc(v.title)}</span></h2></header>${reader(v, v.pages, gifts + rule + readyBtn(v, `${v.month}월을 시작하기`), `intro${v.month}`)}`;
 }
 const RESULT = { success: '공동 목표를 모두 이루었어요', partial: '이루지 못한 목표가 남았어요', collapse: '희망이 모두 사라졌어요' };
 const outcome = (v: GameView) => `<header class="month"><small>${v.month}월의 끝</small><h2>${RESULT[v.result!]}</h2></header>${reader(v, v.pages, readyBtn(v, '월말의 선택으로'), `out${v.month}`)}`;
 
 function play(v: GameView, p: PlayView): string {
   const me = v.seat, left = p.left[me], ended = p.ended[me], pal = (1 - me) as 0 | 1, off = ended || !left, b = p.buildings;
-  const cell = (k: Res) => { const need = k === 'fish' ? p.need.fish : k === 'oil' ? p.need.oil : 0; return `<div class="cell ${need > p.stock[k] ? 'short' : ''}" aria-label="${NAME[k]} ${p.stock[k]}개">${RES_ICON[k]}<b>${p.stock[k]}</b><span>${need ? `끝에 -${need}` : NAME[k]}</span><i style="width:${p.stock[k] * 10}%"></i></div>`; };
+  const cell = (k: Res) => { const need = k === 'fish' ? p.need.fish : k === 'oil' ? p.need.oil : 0; return `<div class="cell ${need > p.stock[k] ? 'short' : ''}" aria-label="${NAME[k]} ${p.stock[k]}개">${RES_ICON[k]}<b>${p.stock[k]}</b><span>${need ? `끝에 -${need}` : NAME[k]}</span><i style="width:${p.stock[k] * 10}%"></i>${fx.delta[k] ? `<em class="delta ${fx.delta[k]! < 0 ? 'minus' : ''}" data-key="d${fx.n}">${fx.delta[k]! > 0 ? '+' : ''}${fx.delta[k]}</em>` : ''}</div>`; };
   const act = (a: string, icon: string, name: string, cost: string, no: boolean) => `<button class="act" data-act="${a}" ${off || no ? 'disabled' : ''}>${icon}<b>${name}</b><small>${cost}</small></button>`;
   const hurt = b.filter((x) => x.broken).length, free = b.filter((x) => !x.built).length;
   const acts = me === 0
@@ -94,10 +104,35 @@ function play(v: GameView, p: PlayView): string {
   const bar = (g: GoalView, i: number, mark: string) => `<div class="part ${g.have >= g.n ? 'done' : ''}">${mark}<i><em style="width:${(g.have / g.n) * 100}%"></em></i><b>${g.have}/${g.n}</b>${g.t === 'deposit' ? `<button data-act="sheet:pile:${i}" aria-label="${NAME[g.res!]} 보태기" ${ended || g.have >= g.n || !p.stock[g.res!] ? 'disabled' : ''}>${g.have >= g.n ? '완료' : '보태기'}</button>` : ''}</div>`;
   // 이름이 같은 것은 두 사람의 몫으로 나뉜 하나의 목표다
   const goals = [...new Set(p.goals.map((g) => g.text))].map((text) => `<div class="goal"><span>${esc(text)}</span><div>${p.goals.map((g, i) => (g.text === text ? bar(g, i, g.res ? RES_ICON[g.res] : '') : '')).join('')}</div></div>`).join('');
-  return `<div class="play"><header class="bar"><div><b>${v.month}월 ${p.round}라운드</b><span class="rounds">${Array.from({ length: 8 }, (_, i) => `<i class="${i < p.round - 1 ? 'past' : i === p.round - 1 ? 'now' : ''}"></i>`).join('')}</span></div><div class="hope" aria-label="희망 ${p.hope}">${ICON.heart}<b>${p.hope}</b><small>희망</small></div><button class="icon" data-act="sheet:menu" aria-label="메뉴">${ICON.menu}</button></header>
-  <div class="stage ${p.lit ? 'lit' : ''}"><div class="view">${art({ island: v.island }, '', '우리 섬')}<div class="beam"></div>${tags(v.island)}</div><canvas id="fx"></canvas><button class="whole" data-act="sheet:isle" aria-label="섬 전체 보기"></button><button class="log" data-act="sheet:log" data-key="log${ui.flash}">${p.log.length ? `${p.log.at(-1)!.who === null ? '' : `${esc(v.names[p.log.at(-1)!.who!])}: `}${esc(p.log.at(-1)!.text)}` : v.rule ? `새 규칙: ${esc(v.rule.title)}` : '있었던 일이 여기에 적혀요'}</button></div>
+  return `<div class="play"><header class="bar"><div><b>${v.month}월 ${p.round}라운드</b><span class="rounds">${Array.from({ length: 8 }, (_, i) => `<i class="${i < p.round - 1 ? 'past' : i === p.round - 1 ? 'now' : ''}"></i>`).join('')}</span></div><div class="hope ${fx.hope ? (fx.hope > 0 ? 'up' : 'down') : ''}" data-key="h${fx.hope ? fx.n : ''}" aria-label="희망 ${p.hope}">${ICON.heart}<b>${p.hope}</b><small>희망</small></div><button class="icon" data-act="sheet:menu" aria-label="메뉴">${ICON.menu}</button></header>
+  <div class="stage ${p.lit ? 'lit' : ''}"><div class="view">${art({ island: v.island }, '', '우리 섬')}<div class="beam"></div>${tags(v.island)}${fx.spot ? `<div class="dust" data-key="p${fx.n}" style="${at(fx.spot)}">${'<i></i>'.repeat(7)}</div>` : ''}</div><canvas id="fx"></canvas><button class="whole" data-act="sheet:isle" aria-label="섬 전체 보기"></button><button class="log" data-act="sheet:log" data-key="log${ui.flash}">${p.log.length ? `${p.log.at(-1)!.who === null ? '' : `${esc(v.names[p.log.at(-1)!.who!])}: `}${esc(p.log.at(-1)!.text)}` : v.rule ? `새 규칙: ${esc(v.rule.title)}` : '있었던 일이 여기에 적혀요'}</button></div>
   <div class="stock">${RES.map(cell).join('')}</div>${secret}<div class="goals">${goals}</div><div class="acts n${me ? 3 : 4}">${acts}</div>
   <footer><div class="who"><b>내 행동 ${'●'.repeat(left)}${'○'.repeat(3 - left)}</b>${p.undo ? '<button class="undo" data-act="do:undo">되돌리기</button>' : ''}<small>${esc(v.names[pal])}: ${!v.online[pal] ? '자리를 비웠어요' : p.ended[pal] ? '라운드를 마쳤어요' : `행동 ${p.left[pal]}번 남음`}</small></div>${ended ? `<button class="btn main waiting" data-act="do:end:0">상대 기다리는 중 (취소)</button>` : btn(left ? 'sheet:end' : 'do:end:1', '라운드 끝', left ? '' : 'main')}</footer></div>`;
+}
+const at = (id: string) => { const s = SLOT[id]; return s ? `left:${s[0] / 8}%;top:${(s[1] - 34) / 7}%` : ''; };
+/** 라운드 끝에 폭풍이 지나가는 몇 초. 누르면 넘어간다. */
+function storm(s: Show): string {
+  const { broke, blocked } = s.last, how = broke ? 'broke' : blocked ? (s.last.lit ? 'saved' : 'rung') : 'bare';
+  const name = broke ? josa(esc(buildingName(broke)), '이', '가') : '';
+  // 부서지는 건물, 종탑, 등대 쪽으로 다가간다
+  const spot = how === 'saved' ? [664, 90] : SLOT[broke ?? (how === 'rung' ? 'belfry' : 'shelter')] ?? [400, 350];
+  return `<button class="show ${how}" data-act="skip" data-key="show" aria-label="폭풍 장면 넘기기"><div class="sea" style="transform-origin:${spot[0] / 8}% ${spot[1] / 7}%;--dx:${(50 - spot[0] / 8) * (how === 'saved' ? 0.35 : 0.8)}%;--dy:${(50 - spot[1] / 7) * (how === 'saved' ? 0.55 : 0.8)}%"><div class="view ${s.lit ? 'lit' : ''}">${art({ island: s.before }, 'was')}${broke ? art({ island: s.after }, 'now') : ''}<div class="beam"></div>${how === 'saved' ? '<div class="guard"></div>' : ''}${how === 'rung' ? `<div class="ring" style="${at('belfry')}"><i></i><i></i><i></i></div>` : ''}${broke ? `<svg class="bolt" style="${at(broke)}" viewBox="0 0 60 200" aria-hidden="true"><path d="M36 0L10 104H30L18 200L54 82H33L50 0Z" fill="#fff6cf"/></svg><div class="dust hit" style="${at(broke)}">${'<i></i>'.repeat(9)}</div>` : ''}</div></div>${CLOUDS}<canvas id="fx"></canvas><div class="flash"></div><h2><small>${s.last.round}라운드의 밤, 폭풍이 와요</small><b>${how === 'broke' ? `${name} 부서졌어요` : how === 'saved' ? '등대 불빛이 섬을 지켰어요' : how === 'rung' ? '바람 종소리가 섬을 지켰어요' : '부서질 곳 없이 지나갔어요'}</b></h2></button>`;
+}
+const bank = (fill: string, light: string, y: number) => `<path d="M-40 -260H1040V${y}Q1010 ${y + 52} 950 ${y + 26}Q900 ${y + 92} 820 ${y + 40}Q760 ${y + 112} 660 ${y + 52}Q600 ${y + 120} 500 ${y + 58}Q420 ${y + 116} 340 ${y + 46}Q270 ${y + 104} 190 ${y + 40}Q110 ${y + 88} 60 ${y + 24}Q0 ${y + 48} -40 ${y}Z" fill="${fill}"/><path d="M90 ${y + 10}Q180 ${y + 44} 260 ${y + 18}M430 ${y + 22}Q520 ${y + 60} 600 ${y + 24}M730 ${y + 8}Q820 ${y + 40} 900 ${y + 6}" fill="none" stroke="${light}" stroke-width="7" stroke-linecap="round" opacity=".5"/>`;
+const CLOUDS = `<svg class="clouds far" viewBox="0 0 1000 300" aria-hidden="true">${bank('#3a4766', '#62708f', 120)}</svg><svg class="clouds near" viewBox="0 0 1000 300" aria-hidden="true">${bank('#26314c', '#4c5a7a', 40)}</svg>`;
+let names: Record<string, string> = {};
+const buildingName = (id: string) => names[id] ?? '건물';
+const outcomeSound = (v: GameView) => sfx(v.result === 'success' ? 'chime' : 'bell', 0.7);
+function endShow(): void {
+  if (!show) return;
+  show = null; showTimers.forEach(clearTimeout); showTimers = []; render();
+  if (view?.phase === 'outcome') outcomeSound(view);
+}
+function startShow(s: Show): void {
+  showTimers.forEach(clearTimeout);
+  show = s; if (s.last.broke) void picture(keyOf({ island: s.after }));
+  sfx('thunder', 0.9);
+  showTimers = [window.setTimeout(() => sfx(s.last.broke ? 'crash' : s.last.lit ? 'horn' : s.last.blocked ? 'bell' : 'gust', 0.9), BLOW), window.setTimeout(endShow, SHOW)];
 }
 function choice(v: GameView): string {
   const c = v.choice!, me = v.seat, pal = 1 - me, label = (id: string) => c.options.find((o) => o.id === id)!.label;
@@ -126,11 +161,13 @@ const RULES = `<h2>한 달 동안 하는 일</h2><ol><li>한 달은 8라운드�
 function sheet(v: GameView | null): string {
   const [name, arg] = ui.sheet.split(':'), p = v?.play;
   const wrap = (body: string, close = true) => `<div class="veil" data-act="${close ? 'close' : ''}"></div><section class="sheet" role="dialog" aria-modal="true" data-key="${esc(ui.sheet)}">${body}${close ? btn('close', '닫기', 'text') : ''}</section>`;
+  if (show) return '';
   if (name === 'restore') return wrap(restoreSheet());
   if (!v) return '';
   if (v.rejoin) return wrap(`<h2>누가 들어오려고 해요</h2><p>${esc(v.names[1 - v.seat])}의 새 폰이 맞나요? 들어오게 하면 그 자리에 앉아요.</p>${btn('admit:1', '맞아요, 들어오게 하기', 'main')}${btn('admit:0', '아니에요', 'text')}`, false);
   if (name === 'rules') return wrap(RULES + (v.rule ? `<div class="rule"><b>${v.month}월의 규칙: ${esc(v.rule.title)}</b>${esc(v.rule.text)}</div>` : ''));
-  if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 섬</h2><div class="menu">${btn('sheet:rules', '규칙 보기')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div>`);
+  if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 섬</h2><div class="menu">${btn('sheet:rules', '규칙 보기')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div>${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기')}${btn('sheet:credits', '소리를 만든 사람들', 'text')}`);
+  if (name === 'credits') return wrap(`<h2>소리를 만든 사람들</h2><p>위키미디어 공용에 공개된 녹음을 짧게 자르고 크기를 맞추어 썼어요.</p><ul class="credits">${CREDITS.map((c) => `<li><b>${esc(c.use)}</b><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a><small>${esc(c.by)} · ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)}</small></li>`).join('')}</ul>`);
   if (name === 'folk') return wrap(`<h2>섬의 이웃들</h2>${v.bonds.map((b) => `<div class="folk">${portrait(b.id)}<b>${esc(b.name)}</b><span>${b.level < 0 ? '조금 서운해해요' : b.level === 0 ? '아직 서먹해요' : b.level === 1 ? '인사를 나눠요' : b.level < 4 ? '자주 찾아와요' : '식구 같아요'}</span></div>`).join('')}`);
   if (name === 'album') { const i = Math.min(ui.album, v.diaries.length - 1), d = v.diaries[i]; return d ? wrap(`<div class="tabs">${v.diaries.map((x, k) => `<button data-act="album:${k}" class="${k === i ? 'on' : ''}">${x.month}월</button>`).join('')}</div>${sheetOf(d)}${btn(`save:${d.month}`, '이미지로 저장', '', ui.busy)}${compare(v.diaries[i - 1]?.island ?? FIRST, d.island, i === 0)}`) : ''; }
   if (name === 'backup') return wrap(`<h2>복구 코드</h2><p>지금까지의 진행이 모두 담긴 글자예요. 방이 없어져도 이 코드로 이어 할 수 있어요. 진행한 뒤에는 새로 받아 주세요.</p><textarea id="backup" readonly rows="5" aria-label="복구 코드">${esc(ui.backup)}</textarea>${btn('copy', '코드 복사', 'main', !ui.backup)}${btn('file', '파일로 저장', '', !ui.backup)}`);
@@ -162,7 +199,7 @@ function screen(): string {
 }
 let drawing = 0;
 function render(): void {
-  morph(app, `<div class="screen" data-key="${room ? (view?.phase ?? 'join') : 'home'}">${screen()}</div><div class="over-all">${sheet(view)}</div>`);
+  morph(app, `<div class="screen" data-key="${room ? (view?.phase ?? 'join') : 'home'}">${screen()}</div><div class="over-all">${show ? storm(show) : ''}${sheet(view)}</div>`);
   document.body.classList.toggle('locked', !!app.querySelector('.sheet'));
   for (const img of app.querySelectorAll<HTMLImageElement>('img[data-art]')) {
     // 섬이 바뀔 때는 새 그림이 다 그려질 때까지 지난 그림을 둔다
@@ -172,7 +209,9 @@ function render(): void {
     if (typeof got === 'string') { put(got); img.classList.add('ready'); } else void got.then(put);
   }
   syncHistory();
-  if (view?.play) setWeather(view.play.last?.weather ?? (view.month < 3 ? 'snow' : 'clear'));
+  const sky = show ? 'storm' : (view?.play?.last?.weather ?? (view && view.month < 3 ? 'snow' : 'clear'));
+  if (view?.play || show) setWeather(sky);
+  ambience(!room || !view ? 'sea' : show || view.play ? sky : 'sea', view?.month ?? 1);
   // 다음 장 그림을 미리 그려 둔다
   clearTimeout(drawing);
   const ahead = view?.play?.event?.pages ?? view?.pages ?? [];
@@ -194,6 +233,7 @@ function receive(m: ServerMessage): void {
     const old = view; view = m.view; if (sent !== null && view.seq !== sent) sent = null;
     if (old && old.phase !== view.phase) { if (!['menu', 'backup', 'album', 'folk', 'rules'].includes(ui.sheet)) ui.sheet = ''; toastBox.classList.remove('on'); scrollTo(0, 0); }
     const p = view.play, q = old?.play;
+    react(old, view);
     if (p) {
       const line = p.log.at(-1);
       if (q && q.round === p.round && line && line.who === 1 - view.seat && (p.log.length !== q.log.length || line.text !== q.log.at(-1)?.text)) ui.flash++;
@@ -201,6 +241,35 @@ function receive(m: ServerMessage): void {
     }
   }
   flush(); render();
+}
+/** 바뀐 것을 보고 숫자, 먼지, 소리, 폭풍 장면을 낸다. 새로 들어왔을 때는 아무것도 하지 않는다. */
+function react(old: GameView | null, v: GameView): void {
+  Object.assign(fx, { n: fx.n + 1, delta: {}, spot: '', hope: 0 });
+  const p = v.play, q = old?.play;
+  if (p) names = Object.fromEntries(p.buildings.map((b) => [b.id, b.name]));
+  if (!old) return;
+  if (q) {
+    const last = p && p.round !== q.round ? p.last : v.finale;
+    if (last && (!p || p.round !== q.round)) {
+      if (last.weather === 'storm') startShow({ last, before: old.island, after: v.island, lit: last.lit });
+      else sfx('turn', 0.5);
+    }
+  }
+  if (p && q) {
+    for (const k of RES) if (p.stock[k] !== q.stock[k]) fx.delta[k] = p.stock[k] - q.stock[k];
+    fx.hope = p.hope - q.hope;
+    if (p.round === q.round) {
+      const made = p.buildings.find((b) => { const was = q.buildings.find((x) => x.id === b.id); return b.built && (!was?.built || (was.broken && !b.broken)); });
+      if (made) fx.spot = made.id;
+      if (p.lit && !q.lit) sfx('match', 0.8);
+      p.goals.forEach((g, i) => { if (g.have >= g.n && (q.goals[i]?.have ?? 0) < g.n) sfx('chime', 0.7); });
+    }
+  }
+  if (old.phase !== v.phase) {
+    if (v.phase === 'outcome' && !show) outcomeSound(v);
+    if (v.phase === 'diary' || v.phase === 'intro') sfx('page', 0.7);
+    if (v.phase === 'naming') sfx('chime', 0.5);
+  }
 }
 function openEvent(): void {
   const e = view?.play?.event;
@@ -214,7 +283,7 @@ function enter(code: string): void {
 }
 function leave(notice = ''): void {
   sent = null; queue = []; toastBox.classList.remove('on');
-  link?.close(); link = null; view = null; room = ''; forgetCurrent(); Object.assign(ui, { notice, sheet: '', pick: null, waiting: false, busy: false, scene: '' }); render();
+  show = null; showTimers.forEach(clearTimeout); link?.close(); link = null; view = null; room = ''; forgetCurrent(); Object.assign(ui, { notice, sheet: '', pick: null, waiting: false, busy: false, scene: '' }); render();
 }
 function send(action: Action): void {
   if (!view) return;
@@ -224,9 +293,11 @@ function send(action: Action): void {
     if (p && ['gather', 'fish'].includes(action.t) && queue.length < 2) queue.push({ round: p.round, action });
     return;
   }
-  if (link?.send({ t: 'act', seq: view.seq, action })) sent = view.seq;
+  if (link?.send({ t: 'act', seq: view.seq, action })) { sent = view.seq; const s = OWN[action.t === 'gather' ? action.res : action.t]; if (s) sfx(s, 0.75); }
   else { queue = []; toast('연결을 다시 잇는 중이에요. 잠시 뒤에 눌러 주세요'); }
 }
+/** 내 행동에 바로 나는 소리 */
+const OWN: Record<string, SoundName> = { wood: 'axe', stone: 'pick', build: 'hammer', repair: 'saw', fish: 'splash', trade: 'coins', give: 'door', deposit: 'put', end: 'turn' };
 function flush(): void {
   if (sent !== null || !queue.length) return;
   const next = queue.shift()!, p = view?.play, me = view?.seat;
@@ -289,7 +360,9 @@ app.addEventListener('click', (e) => {
     else send({ t: a } as Action);
     return render();
   }
-  if (k === 'page') ui.page += +a;
+  if (k === 'skip') return endShow();
+  if (k === 'mute') setMuted(!isMuted());
+  if (k === 'page') { ui.page += +a; sfx('page', 0.6); }
   if (k === 'album') ui.album = +a;
   if (k === 'want') ui.trade.push(a as Res);
   if (k === 'unwant') ui.trade.splice(+a, 1);
@@ -315,6 +388,7 @@ function syncHistory(): void {
 addEventListener('popstate', (e) => {
   depth = Number(e.state?.depth) || 0;
   if (moving) { moving = false; return syncHistory(); }
+  if (show) return endShow();
   if (ui.sheet) close(); else if (room) return leave();
   render();
 });

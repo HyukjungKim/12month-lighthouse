@@ -1,5 +1,5 @@
 import { FOLK, MONTHS, monthOf } from '../../story';
-import { ACTIONS, CAP, HOPE, HOPE_MAX, RES, ROUNDS, type Action, type Goal, type Island, type Pair, type Res, type Stock, type Weather } from '../shared/types';
+import { ACTIONS, CAP, HOPE, HOPE_MAX, RES, ROUNDS, type Action, type Gift, type Goal, type Island, type Pair, type Res, type Stock, type Weather } from '../shared/types';
 import { BUILDINGS } from './buildings';
 import type { Campaign, MonthState, RequestDef } from './types';
 
@@ -59,18 +59,23 @@ export function islandOf(c: Campaign): Island {
 /** 섬에 처음 도착한 날의 모습. 1월과 비교할 때 쓴다. */
 export const firstIsland = (): Island => ({ month: 1, buildings: [], places: [], props: {}, folk: [] });
 
+/** 이달을 시작할 때 더 받는 자원과 그 까닭 */
+export function giftsOf(c: Campaign): Gift[] {
+  const story = monthOf(c.month), before = lastDiary(c), out: Gift[] = [];
+  if (!story || !before) return out;
+  if (before.result !== 'success' && RES.some((k) => story.relief[k])) out.push({ from: 'relief', name: '', get: story.relief });
+  const picked = c.choices.find((x) => x.month === c.month - 1), option = monthOf(c.month - 1)?.choice.options.find((o) => o.id === picked?.id);
+  if (option?.gift) out.push({ from: 'choice', name: option.label, get: option.gift });
+  for (const f of FOLK) if ((c.bonds[f.id] ?? 0) >= 2) out.push({ from: f.id, name: f.name, get: { [f.gift]: 1 } });
+  return out;
+}
+
 function startMonth(c: Campaign): void {
   const story = monthOf(c.month);
   c.ready = [false, false]; c.votes = [null, null]; c.agree = [null, null]; c.proposal = null; c.result = null;
   if (!story) { c.phase = 'waiting'; c.m = null; return; }
   const stock = { ...story.start };
-  const before = lastDiary(c);
-  if (before && before.result !== 'success') for (const k of RES) add(stock, k, story.relief[k] ?? 0);
-  // 지난 선택과 가까워진 주민이 주는 선물
-  const picked = c.choices.find((x) => x.month === c.month - 1);
-  const gift = monthOf(c.month - 1)?.choice.options.find((o) => o.id === picked?.id)?.gift;
-  if (gift) for (const k of RES) add(stock, k, gift[k] ?? 0);
-  for (const f of FOLK) if (before && (c.bonds[f.id] ?? 0) >= 2) add(stock, f.gift, 1);
+  for (const g of giftsOf(c)) for (const k of RES) add(stock, k, g.get[k] ?? 0);
 
   const weights = Object.entries(story.sky) as [Weather, number][];
   const total = weights.reduce((a, [, w]) => a + w, 0);

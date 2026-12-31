@@ -77,12 +77,18 @@ export interface ChoiceView {
   /** 공개 전에는 상대가 골랐는지만 알려 준다 */
   voted: Pair<boolean>; mine: string | null; votes: Pair<string> | null; agree: Pair<string | null> | null;
 }
+/** from: 주민 id, 'choice'(지난 선택), 'relief'(힘들었던 달 뒤의 도움) */
+export interface Gift { from: string; name: string; get: Partial<Stock> }
 export interface GameView {
   code: string; seat: 0 | 1; seq: number; online: Pair<boolean>; joined: Pair<boolean>; rejoin: boolean;
   names: Pair<string>; phase: Phase; month: number; title: string; season: string;
   rule: { title: string; text: string } | null;
   ready: Pair<boolean>; island: Island; before: Island;
   pages: Page[]; result: Result | null;
+  /** 달의 마지막 라운드에 있었던 일. 월말 장면에서만 */
+  finale: RoundResult | null;
+  /** 지난달의 선택과 이웃 덕분에 이달에 받은 것. 달을 여는 장면에서만 */
+  gifts: Gift[];
   play: PlayView | null; choice: ChoiceView | null;
   naming: { spot: string; text: string; /** 방금 둘이 정한 월말 선택 */ chosen: string; proposal: { by: 0 | 1; name: string } | null } | null;
   diaries: Diary[];

@@ -14,6 +14,7 @@ npm run bot        # 월별 성공률 보고
 npm run test:e2e   # 브라우저 창 2개로 1월 끝까지 (Playwright 1.63 필요)
 node tests/e2e/comfort.mjs  # 뒤로 가기, 연타, 되돌리기, 작은 화면
 node tools/cover.mjs         # 섬 그림을 바꾼 뒤 첫 화면 그림 다시 굽기
+node tools/sounds.mjs <폴더>  # 위키미디어 공용의 원본을 받아 소리 다시 만들기 (ffmpeg 필요)
 ```
 
 ## Cloudflare 배포
@@ -34,6 +35,12 @@ node tools/cover.mjs         # 섬 그림을 바꾼 뒤 첫 화면 그림 다시
 | `story/` | 이야기와 달마다의 수치. 서버에만 있고 지금 장면만 폰으로 보냅니다 |
 
 방/접속 코드는 `paint-what-you-say`와 `landing-airport`에서 복사해 고쳤습니다.
+
+## 소리
+
+소리는 모두 [위키미디어 공용](https://commons.wikimedia.org/)의 퍼블릭 도메인과 CC0 녹음을 자르고 다듬은 것입니다. 만든 사람과 원본 링크는 `src/client/sound/credits.json`에 있고, 게임 메뉴의 "소리를 만든 사람들"에도 나옵니다. 소리를 더할 때는 `tools/sounds.mjs`의 목록에 넣어 라이선스를 함께 적습니다.
+
+배경 소리와 폭풍 장면은 이미 지나간 날씨만 따릅니다. 이번 라운드 날씨는 섬지기의 비밀이라 소리로도 새면 안 됩니다.
 
 ## 저장을 지키는 규칙
 

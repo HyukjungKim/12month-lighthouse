@@ -18,6 +18,8 @@ async function up() {
 const down = async () => { const gone = new Promise((r) => server.once('exit', r)); process.kill(-server.pid, 'SIGTERM'); await gone; await new Promise((r) => setTimeout(r, 800)); };
 const phone = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'ko-KR', deviceScaleFactor: shots ? 2 : 1 };
 const frames = [[], []], errors = [];
+/** 실제로 재생을 시작한 소리를 적어 둔다 */
+const listen = () => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { let peak = 0; for (const v of this.buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(v)); window.heard.push({ loop: this.loop, s: this.buffer.duration, peak }); return start.apply(this, a); }; };
 function watch(page, who) {
   const p = { page, who, view: null, backup: '' };
   page.on('pageerror', (e) => errors.push(e.message));
@@ -35,6 +37,7 @@ const until = async (test, what) => { for (let i = 0; i < 200; i++) { if (test()
 async function read(p) {
   for (let i = 0; i < 8; i++) {
     await p.page.waitForTimeout(60);
+    if (await p.page.locator('.show').count()) { await click(p, 'skip'); continue; }
     if (!(await p.page.locator('.sheet').count())) return;
     if (await p.page.locator('.sheet [data-act="page:1"]').count()) await click(p, 'page:1'); else await click(p, 'close');
   }
@@ -46,7 +49,7 @@ const began = Date.now(); await up(); const browser = await chromium.launch();
 const sheets = (p) => p.page.locator('.sheet').count(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   const ctx = [await browser.newContext(phone), await browser.newContext(phone)];
-  const [k, s] = [watch(await ctx[0].newPage(), 0), watch(await ctx[1].newPage(), 1)];
+  const [k, s] = [watch(await ctx[0].newPage(), 0), watch(await ctx[1].newPage(), 1)]; await k.page.addInitScript(listen);
   await k.page.goto(URL); assert.ok(await k.page.locator('.cover img').evaluate((i) => i.decode().then(() => i.naturalWidth > 500))); await shot(k, 'home');
   await k.page.goto(URL); await click(k, 'sheet:restore'); await k.page.goBack(); await wait(150); assert.equal(await sheets(k), 0); assert.ok(k.page.url().startsWith(URL));
   await click(k, 'create'); await until(() => k.view, '방'); await s.page.goto(`${URL}/?room=${k.view.code}`); await until(() => s.view && k.view.online[1], '입장'); await shot(k, 'lobby');
@@ -70,6 +73,16 @@ try {
   assert.ok(k.view.play.last.missedName); await wait(200); assert.equal(await k.page.locator('.sum .bad').filter({ hasText: k.view.play.last.missedName }).count(), 1); await shot(k, 'missed');
   await read(k); k.view = null; await k.page.reload(); await until(() => k.view, '새로고침'); await wait(500); assert.equal(await sheets(k), 0); console.log('✓ 놓친 부탁을 알리고, 읽은 이야기는 새로고침해도 다시 뜨지 않음');
   assert.ok(frames[0].every((m) => !m.view?.play || !('request' in m.view.play)));
+
+  // 소리: 누르면 나고, 끄면 나지 않고, 끈 것은 새로고침해도 이어진다
+  const heard = () => k.page.evaluate(() => window.heard.length);
+  await act(k, 'do:gather:wood'); await wait(500); const played = await k.page.evaluate(() => window.heard);
+  assert.ok(played.some((x) => x.loop && x.s > 10 && x.peak > 0.02), '배경 소리'); assert.ok(played.some((x) => !x.loop && x.peak > 0.05), '효과음');
+  await click(k, 'sheet:menu'); await click(k, 'mute'); await click(k, 'sheet:credits'); assert.ok(await k.page.locator('.credits li').count() >= 17); await shot(k, 'credits'); await k.page.locator('.sheet button[data-act="close"]').last().click(); await read(k);
+  const before = await heard(); await act(k, 'do:gather:wood'); await wait(300); assert.equal(await heard(), before);
+  await k.page.reload(); await k.page.locator('.play').waitFor(); await read(k); await act(k, 'do:undo'); await act(k, 'do:gather:wood'); await wait(300); assert.equal(await heard(), 0);
+  const all = await k.page.evaluate(async () => { const src = await (await fetch(document.querySelector('script[src]').src)).text(), c = new AudioContext(), out = []; for (const m of new Set(src.match(/\/assets\/\w+-[\w-]+\.mp3|data:audio\/mpeg;base64,[\w+/=]+/g))) out.push((await c.decodeAudioData(await (await fetch(m)).arrayBuffer())).duration); return out; });
+  assert.equal(all.length, 21); assert.ok(all.every((d) => d > 0.2)); console.log('✓ 소리가 나고, 끄면 조용하고, 소리 파일 21개가 모두 열림');
 
   const wrong = []; await read(s);
   for (const [w, h] of [[320, 568], [360, 640], [390, 780], [844, 390], [1280, 800]]) for (const p of [k, s]) {

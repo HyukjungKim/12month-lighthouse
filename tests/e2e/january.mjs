@@ -35,6 +35,7 @@ const until = async (test, what) => { for (let i = 0; i < 200; i++) { if (test()
 async function read(p) {
   for (let i = 0; i < 8; i++) {
     await p.page.waitForTimeout(60);
+    if (await p.page.locator('.show').count()) { await click(p, 'skip'); continue; }
     if (!(await p.page.locator('.sheet').count())) return;
     if (await p.page.locator('.sheet [data-act="page:1"]').count()) await click(p, 'page:1'); else await click(p, 'close');
   }

@@ -1,7 +1,7 @@
 import { FOLK, monthOf } from '../../story';
 import type { ChoiceView, GameView, PlayView } from '../shared/types';
 import { BUILDINGS } from './buildings';
-import { firstIsland, gatherGet, have, islandOf, KEEPER, lastDiary, needs, requestOf, SAILOR, tradeGet } from './engine';
+import { firstIsland, gatherGet, giftsOf, have, islandOf, KEEPER, lastDiary, needs, requestOf, SAILOR, tradeGet } from './engine';
 import type { Campaign } from './types';
 
 function playView(c: Campaign, seat: 0 | 1): PlayView | null {
@@ -46,6 +46,7 @@ export function viewFor(c: Campaign, seat: 0 | 1, link: Pick<GameView, 'code' | 
     ready: c.ready, island: c.phase === 'lobby' ? firstIsland() : c.phase === 'waiting' && last ? last.island : islandOf(c), before: before ?? firstIsland(),
     pages: c.phase === 'intro' ? story!.intro(c) : c.phase === 'outcome' ? story!.outcome(c, c.result!) : [],
     result: ['outcome', 'choice', 'naming', 'diary'].includes(c.phase) ? c.result : null,
+    finale: c.phase === 'outcome' ? c.m!.last : null, gifts: c.phase === 'intro' ? giftsOf(c) : [],
     play: playView(c, seat), choice: choiceView(c, seat),
     naming: c.phase === 'naming' ? { spot: story!.spot.id, text: story!.spot.text, chosen: story!.choice.options.find((o) => o.id === c.choices.at(-1)?.id)?.label ?? '', proposal: c.proposal } : null,
     diaries: c.diaries,
