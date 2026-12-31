@@ -51,7 +51,14 @@ try {
   await click(p, 'sheet:solo'); await shot(p, 'solo-sheet'); p.view = null; await click(p, 'solo'); await until(() => p.view, '연습 섬'); const code = p.view.code;
   assert.equal(p.view.solo, true); assert.equal(p.view.phase, 'intro');
   while (await p.page.locator('[data-act="page:1"]').count()) await click(p, 'page:1');
-  await click(p, 'ready:1'); await until(() => p.view.phase === 'play', '1라운드'); await read(p); await shot(p, 'solo-keeper');
+  await click(p, 'ready:1'); await until(() => p.view.phase === 'play', '1라운드');
+  // 처음에는 게임 방법이 저절로 열리고, 한 번 보면 다시 뜨지 않는다
+  await p.page.locator('.guide').waitFor(); const goals = p.view.play.goals.length;
+  assert.equal(await p.page.locator('.aims li').count(), goals);
+  for (const [w, h] of [[320, 568], [390, 780], [844, 390]]) { await p.page.setViewportSize({ width: w, height: h }); for (let i = 0; i < 4; i++) { await p.page.locator(`.tabs [data-act="guide:${i}"]`).click(); await wait(300); if (shots) await p.page.screenshot({ path: join(shots, `guide-${w}-${i}.png`) }); const bad = await p.page.evaluate(() => [...document.querySelectorAll('.guide *')].filter((e) => { const b = e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1 || (getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2 && !e.closest('svg')); }).map((e) => e.className || e.tagName)); assert.deepEqual(bad, [], `${w} ${i}`); } }
+  await p.page.setViewportSize({ width: 390, height: 780 }); await p.page.locator('.guide .main').click(); await wait(150); assert.equal(await p.page.locator('.guide').count(), 0);
+  await click(p, 'sheet:guide'); await p.page.locator('.guide').waitFor(); await p.page.locator('.guide [data-act="close"]').first().click(); await read(p); console.log('✓ 게임 방법이 처음 한 번 저절로 열리고, 물음표로 다시 볼 수 있음');
+  await shot(p, 'solo-keeper');
   assert.ok(p.view.play.sky && !('request' in p.view.play));
   const hand = async (n) => { if (p.view.seat !== n) { await click(p, `hand:${n}`); await until(() => p.view.seat === n, '역할 바꾸기'); } };
   await hand(1); assert.ok(!('sky' in p.view.play) && 'request' in p.view.play); await shot(p, 'solo-sailor'); await hand(0);
@@ -70,7 +77,7 @@ try {
 
   while (p.view.phase === 'play') {
     const r = p.view.play.round; await read(p); assert.equal(p.view.seat, 0);
-    if (r === 4) { p.view = null; await p.page.reload(); await until(() => p.view, '새로고침'); await p.page.locator('.play').waitFor(); await read(p); assert.equal(p.view.play.round, 4); }
+    if (r === 4) { p.view = null; await p.page.reload(); await until(() => p.view, '새로고침'); await p.page.locator('.play').waitFor(); await wait(200); assert.equal(await p.page.locator('.guide').count(), 0); await read(p); assert.equal(p.view.play.round, 4); }
     const st = p.view.play.stock; await act(p, st.wood <= st.stone ? 'do:gather:wood' : 'do:gather:stone');
     await end(p); await until(() => p.view.seat === 1, '뱃사람 차례'); await wait(80);
     if (p.view.play.stock.fish < 9) await act(p, 'do:fish'); if (r % 2 && p.view.play.stock.oil > 1) await act(p, 'do:light');

@@ -89,6 +89,7 @@ try {
     await p.page.setViewportSize({ width: w, height: h }); await wait(150);
     const bad = await p.page.evaluate(() => { const out = []; for (const e of document.querySelectorAll('.play button:not(.whole),.secret p,.secret small,.goal span,.part b,.cell span')) { const b = e.getBoundingClientRect(); if (b.right > innerWidth + 1 || b.left < -1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') out.push('x:' + (e.dataset.act ?? e.className) + e.textContent.slice(0, 4)); } const s = document.querySelector('.secret'); if (s.scrollHeight > s.clientHeight + 2) out.push('secret'); const f = document.querySelector('footer').getBoundingClientRect(); if (f.bottom > innerHeight + 1) out.push('footer ' + f.bottom); const a = document.querySelector('.acts').getBoundingClientRect(); if (a.bottom > f.top + 1) out.push('acts under footer ' + Math.round(a.bottom - f.top)); return out; });
     if (shots) { await wait(500); await p.page.screenshot({ path: join(shots, `size-${w}-${p.who}.png`) }); }
+    const bar = await p.page.evaluate(() => [...document.querySelectorAll('.bar .icon')].map((e) => e.getBoundingClientRect()).every((b) => b.width >= 40 && b.height >= 40 && b.right <= innerWidth)); if (!bar) bad.push('위쪽 단추');
     if (bad.length) wrong.push(`${w}x${h} ${p.who}: ${bad}`);
   }
   assert.deepEqual(wrong, []);
