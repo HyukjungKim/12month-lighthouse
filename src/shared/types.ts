@@ -16,7 +16,8 @@ export const ROUNDS = 8;
 export const ACTIONS = 3;
 
 export type Goal =
-  | { t: 'build' | 'requests' | 'lit'; n: number; text: string }
+  /** stand: 월말에 멀쩡한 건물 수, guard: 폭풍을 막은 횟수 */
+  | { t: 'build' | 'requests' | 'lit' | 'stand' | 'guard'; n: number; text: string }
   /** 창고에서 덜어 내 조금씩 보태는 목표. prop은 섬 그림에 나타나는 것 */
   | { t: 'deposit'; res: Res; n: number; prop: string; text: string }
   /** 달을 마칠 때 창고에 남아 있어야 하는 목표 */
@@ -42,6 +43,8 @@ export interface Diary { month: number; title: string; result: Result; lines: st
 export interface RoundResult {
   round: number; weather: Weather; lit: boolean; blocked: boolean; broke: string | null;
   ate: number; burned: number; lack: Res[]; hope: number;
+  /** 기한이 지난 부탁을 한 주민의 id */
+  missed: string | null;
 }
 export interface LogLine { round: number; who: 0 | 1 | null; text: string }
 
@@ -49,7 +52,7 @@ export type Action =
   | { t: 'swap' } | { t: 'nick'; name: string } | { t: 'start' } | { t: 'ready'; on: boolean }
   | { t: 'gather'; res: Res } | { t: 'build'; id: string } | { t: 'repair'; id: string }
   | { t: 'fish' } | { t: 'trade'; get: Res[] } | { t: 'light' }
-  | { t: 'give' } | { t: 'deposit'; goal: number; n?: number } | { t: 'end'; on: boolean }
+  | { t: 'undo' } | { t: 'give' } | { t: 'deposit'; goal: number; n?: number } | { t: 'end'; on: boolean }
   | { t: 'vote'; id: string } | { t: 'agree'; id: string }
   | { t: 'name'; name: string } | { t: 'accept' };
 
@@ -62,8 +65,10 @@ export interface PlayView {
   /** 섬지기에게만 */
   sky?: Weather;
   /** 뱃사람에게만. null이면 지금은 부탁이 없다 */
-  request?: { by: string; name: string; text: string; cost: Partial<Stock>; until: number } | null;
-  last: RoundResult | null; log: LogLine[];
+  request?: { by: string; name: string; text: string; cost: Partial<Stock>; thanks: Partial<Stock>; until: number } | null;
+  last: (RoundResult & { missedName: string | null }) | null; log: LogLine[];
+  /** 방금 한 내 행동을 되돌릴 수 있는지 */
+  undo: boolean;
   event: { key: string; pages: Page[] } | null;
   need: { fish: number; oil: number }; tradeGet: number; gatherGet: number;
 }
@@ -79,7 +84,7 @@ export interface GameView {
   ready: Pair<boolean>; island: Island; before: Island;
   pages: Page[]; result: Result | null;
   play: PlayView | null; choice: ChoiceView | null;
-  naming: { spot: string; text: string; proposal: { by: 0 | 1; name: string } | null } | null;
+  naming: { spot: string; text: string; /** 방금 둘이 정한 월말 선택 */ chosen: string; proposal: { by: 0 | 1; name: string } | null } | null;
   diaries: Diary[];
   bonds: { id: string; name: string; level: number }[];
 }

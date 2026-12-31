@@ -3,7 +3,7 @@ import { ACTIONS, CAP, HOPE, HOPE_MAX, RES, ROUNDS, type Action, type Goal, type
 import { BUILDINGS } from './buildings';
 import type { Campaign, MonthState, RequestDef } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const KEEPER = 0;
 export const SAILOR = 1;
 export const RES_NAME: Record<Res, string> = { wood: '나무', stone: '돌', fish: '물고기', oil: '등유' };
@@ -83,28 +83,33 @@ function startMonth(c: Campaign): void {
     request: null, queue: shuffle(c, story.requests.map((r) => r.id)),
     goals: story.goals.map((g) => ({ ...g })), given: story.goals.map(() => 0),
     menu: MONTHS.filter((m) => m.month <= c.month).flatMap((m) => m.opens),
-    built: [], helped: [], missed: [], litCount: 0, blocked: 0, broke: [], mended: [], short: 0, last: null, log: [],
+    built: [], helped: [], missed: [], litCount: 0, blocked: 0, broke: [], mended: [], short: 0, last: null, log: [], undo: null,
   };
   nextRequest(c, c.m);
   c.phase = 'intro';
 }
 
-function nextRequest(c: Campaign, m: MonthState): void {
+/** 기한이 지난 부탁을 치우고 새 부탁을 받는다. 놓친 주민의 id를 돌려준다. */
+function nextRequest(c: Campaign, m: MonthState): string | null {
+  let late: string | null = null;
   if (m.request && m.request.until < m.round) {
     const { by } = requestOf(c, m.request.id)!;
     m.missed.push(m.request.id);
     c.bonds[by] = Math.max(-2, (c.bonds[by] ?? 0) - 1);
-    m.request = null;
+    m.request = null; late = by;
   }
   if (!m.request && m.round % 2 === 1 && m.queue.length) m.request = { id: m.queue.shift()!, until: m.round + 1 };
+  return late;
 }
 export const requestOf = (c: Campaign, id: string): RequestDef | undefined => monthOf(c.month)?.requests.find((r) => r.id === id);
 
-export function have(m: MonthState, i: number): number {
+export function have(c: Campaign, m: MonthState, i: number): number {
   const g: Goal = m.goals[i];
   if (g.t === 'build') return m.built.length;
   if (g.t === 'requests') return m.helped.length;
   if (g.t === 'lit') return m.litCount;
+  if (g.t === 'stand') return c.buildings.filter((b) => !b.broken).length;
+  if (g.t === 'guard') return m.blocked;
   if (g.t === 'deposit') return m.given[i];
   return m.stock[(g as Extract<Goal, { t: 'keep' }>).res];
 }
@@ -114,7 +119,7 @@ export const gatherGet = (c: Campaign) => (works(c, 'workshop') ? 3 : 2);
 export const repairCost = (c: Campaign) => (works(c, 'smithy') ? 0 : 1);
 
 function finish(c: Campaign, m: MonthState): void {
-  c.result = m.hope <= 0 ? 'collapse' : m.goals.every((g, i) => have(m, i) >= g.n) ? 'success' : 'partial';
+  c.result = m.hope <= 0 ? 'collapse' : m.goals.every((g, i) => have(c, m, i) >= g.n) ? 'success' : 'partial';
   for (const b of c.buildings) if (b.broken) b.scar++;
   c.props = islandOf(c).props;
   c.phase = 'outcome'; c.ready = [false, false];
@@ -139,10 +144,11 @@ function endRound(c: Campaign, m: MonthState): void {
   const ate = Math.min(m.stock.fish, need.fish), burned = Math.min(m.stock.oil, need.oil);
   m.stock.fish -= ate; m.stock.oil -= burned; m.short += lack.length;
   m.hope = Math.max(0, m.hope - lack.length);
-  m.last = { round: m.round, weather, lit: m.lit, blocked, broke, ate, burned, lack, hope: m.hope };
+  m.last = { round: m.round, weather, lit: m.lit, blocked, broke, ate, burned, lack, hope: m.hope, missed: null };
+  m.undo = null;
   if (m.hope <= 0 || m.round >= ROUNDS) return finish(c, m);
   m.round++; m.left = [ACTIONS, ACTIONS]; m.ended = [false, false]; m.lit = false;
-  nextRequest(c, m);
+  m.last.missed = nextRequest(c, m);
 }
 
 const FACT = (n: number, text: string) => (n ? [text] : []);
@@ -198,10 +204,13 @@ export function act(c: Campaign, seat: 0 | 1, a: Action): void {
       c.votes[seat] = a.id; return;
     }
     case 'agree': {
+      // 같은 마음을 둘이 동시에 눌렀을 때 늦은 쪽은 이미 정해져 있다
+      if (c.phase === 'naming' && c.choices.at(-1)?.id === a.id) return;
       if (c.phase !== 'choice' || !c.votes[0] || !c.votes[1]) no('둘 다 고른 뒤에 정할 수 있어요');
       const option = monthOf(c.month)!.choice.options.find((o) => o.id === a.id) ?? no('없는 선택이에요');
       c.agree[seat] = a.id;
-      if (c.agree[other] !== a.id) return;
+      // 처음부터 마음이 같았다면 한 사람만 눌러도 정해진다
+      if (c.agree[other] !== a.id && !(c.votes[0] === a.id && c.votes[1] === a.id)) return;
       c.choices.push({ month: c.month, id: a.id, votes: [c.votes[0]!, c.votes[1]!] });
       if (option.bond) c.bonds[option.bond] = Math.min(5, (c.bonds[option.bond] ?? 0) + 1);
       c.phase = 'naming'; return;
@@ -227,6 +236,21 @@ export function act(c: Campaign, seat: 0 | 1, a: Action): void {
     return;
   }
   if (m.ended[seat]) no('라운드 끝을 취소한 뒤에 할 수 있어요');
+  if (a.t === 'undo') {
+    const u = m.undo;
+    if (!u || u.seat !== seat) return no('지금은 되돌릴 수 없어요');
+    Object.assign(m, { stock: u.stock, given: u.given, lit: u.lit, litCount: u.litCount, built: u.built, mended: u.mended, undo: null });
+    m.left[seat] = u.left; c.buildings = u.buildings; m.log.length = u.lines;
+    return;
+  }
+  const before = structuredClone({ seat, stock: m.stock, given: m.given, left: m.left[seat], lit: m.lit, litCount: m.litCount, built: m.built, mended: m.mended, buildings: c.buildings, lines: m.log.length });
+  work(c, m, seat, a);
+  // 해 봐야 상대만 아는 날씨가 드러나는 일과, 주민에게 건넨 것은 되돌리지 않는다
+  const rule = monthOf(c.month)?.rule?.id;
+  m.undo = a.t === 'give' || (a.t === 'fish' && rule === 'ice') || (a.t === 'trade' && rule === 'fog') ? null : before;
+}
+
+function work(c: Campaign, m: MonthState, seat: 0 | 1, a: Action): void {
   const { stock } = m;
   const say = (text: string) => { m.log.push({ round: m.round, who: seat, text }); };
 
@@ -238,7 +262,7 @@ export function act(c: Campaign, seat: 0 | 1, a: Action): void {
     if (stock[g.res] < 1) no(`${josa(RES_NAME[g.res], '이/가')} 없어요`);
     const n = Math.min(Number.isInteger(a.n) && a.n! > 0 ? a.n! : 1, stock[g.res], g.n - m.given[a.goal]);
     stock[g.res] -= n; m.given[a.goal] += n;
-    if (m.given[a.goal] === g.n) say('공동 목표에 필요한 것을 모두 모았다');
+    if (m.given[a.goal] === g.n) say(`목표에 필요한 ${josa(RES_NAME[g.res], '을/를')} 모두 모았다`);
     return;
   }
   if (a.t === 'give') {
@@ -248,7 +272,9 @@ export function act(c: Campaign, seat: 0 | 1, a: Action): void {
     pay(stock, r.cost); m.helped.push(r.id); m.request = null;
     c.bonds[r.by] = Math.min(5, (c.bonds[r.by] ?? 0) + 1);
     if (works(c, 'shelter')) m.hope = Math.min(HOPE_MAX, m.hope + 1);
-    return say(r.done);
+    for (const k of RES) add(stock, k, r.thanks[k] ?? 0);
+    const got = RES.filter((k) => r.thanks[k]).map((k) => `${RES_NAME[k]} ${r.thanks[k]}개`).join(', ');
+    return say(r.done + (got ? `. 답례로 ${josa(got, '을/를')} 받았다` : ''));
   }
 
   if (m.left[seat] < 1) no('이번 라운드 행동을 모두 썼어요');

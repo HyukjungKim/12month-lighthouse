@@ -54,6 +54,9 @@ function prop(id: string, t: number, p: Paint): string {
   const n = (max: number) => Math.max(1, Math.round(max * t));
   if (id === 'tank') return box(566, 226, 44, 5, '#6b5238', 2) + Array.from({ length: n(5) }, (_, i) => { const x = 574 + (i % 3) * 14 + (i > 2 ? 7 : 0), y = i > 2 ? 210 : 226; return `<path d="M${x - 6} ${y}Q${x - 9} ${y - 8} ${x - 6} ${y - 16}H${x + 6}Q${x + 9} ${y - 8} ${x + 6} ${y}Z" fill="${i % 2 ? '#b5523f' : '#3f7478'}"/>` + line([[x - 7, y - 5], [x + 7, y - 5]], '#4c4048', 1.6) + line([[x - 7, y - 12], [x + 7, y - 12]], '#4c4048', 1.6); }).join('');
   if (id === 'larder') return line([[446, 562], [446, 510]], '#6f4f38', 5) + line([[538, 556], [538, 504]], '#6f4f38', 5) + line([[438, 512], [546, 505]], '#8a6243', 5) + line([[446, 532], [538, 527]], '#6b5238', 2) + Array.from({ length: n(12) }, (_, i) => { const top = i < 7, x = top ? 454 + i * 12.6 : 458 + (i - 7) * 17, y = top ? 513 - i * 0.7 : 532; return `<path d="M${x} ${y}q5 6 0 15q-5 -9 0 -15zm0 14l3 5h-6z" fill="${['#7fa3b0', '#c9a27a', '#a9c2c2'][i % 3]}"/>`; }).join('') + (p.snow > 0.5 ? line([[440, 508], [544, 501]], p.land, 4) : '');
+  if (id === 'seawall') return Array.from({ length: n(22) }, (_, i) => { const row = i < 13 ? 0 : 1, k = row ? i - 13 : i, x = 408 + k * 15 + row * 14, y = 607 - k * 0.9 - row * 10 + Math.sin(k * 0.8) * 2, w = 8.6 - (k % 3) * 0.7; return `<path d="M${x - w} ${y}Q${x - w} ${y - 11} ${x - 1} ${y - 12}Q${x + w} ${y - 11} ${x + w} ${y}Z" fill="${['#8e8c98', '#a5a1a8', '#7b7a88'][(i * 2 + row) % 3]}"/>` + line([[x - 4, y - 9], [x + 3, y - 9.5]], p.snow > 0.5 ? '#f4f6fa' : '#c6c2c6', 2.4); }).join('');
+  if (id === 'footing') return Array.from({ length: n(9) }, (_, i) => { const x = 628 + i * 9, y = 247 - Math.abs(i - 4) * 1.3; return `<path d="M${x - 5.4} ${y}Q${x - 6} ${y - 8} ${x} ${y - 8.500}Q${x + 6} ${y - 8} ${x + 5.4} ${y}Z" fill="${['#97939d', '#aba6ac', '#83818e'][i % 3]}"/>` + line([[x - 3, y - 6.5], [x + 2, y - 7]], '#d5d1d3', 1.4); }).join('');
+  if (id === 'lanterns') { const at: Pt[] = [[366, 462], [306, 416], [372, 370], [470, 340], [532, 338], [622, 262]]; return at.slice(0, n(6)).map(([x, y]) => dot(x, y - 26, 20, 'url(#glow)', 'opacity=".8"') + line([[x, y], [x, y - 24]], '#4d3b3a', 3) + box(x - 5, y - 33, 10, 11, '#ffe39a', 2) + poly([[x - 7, y - 33], [x, y - 40], [x + 7, y - 33]], '#b5523f')).join(''); }
   if (id === 'boardwalk') return Array.from({ length: n(20) }, (_, i) => { const u = i / 19, way: Pt[] = [[352, 470], [318, 430], [340, 392], [430, 372], [520, 336], [590, 300], [640, 262]], k = u * (way.length - 1), j = Math.min(way.length - 2, Math.floor(k)), q = k - j, x = way[j][0] + (way[j + 1][0] - way[j][0]) * q, y = way[j][1] + (way[j + 1][1] - way[j][1]) * q; return line([[x - 10, y - 2.5], [x + 10, y + 2.5]], i % 2 ? '#b98a5c' : '#a4754a', 6.5) + line([[x - 9, y - 4], [x + 8, y]], '#dcb588', 1.4); }).join('');
   if (id === 'beacon') return dot(702, 520, 20 + 46 * t, 'url(#glow)', `opacity="${0.35 + t * 0.6}"`) + box(692, 546, 22, 14, '#8b8791', 3) + line([[703, 548], [703, 516]], '#4d4a55', 5) + box(695, 500, 16, 18, t > 0.99 ? '#ffe7a0' : mix('#6d6a75', '#ffe7a0', t), 3) + poly([[691, 501], [703, 489], [715, 501]], '#c4523f');
   return '';
@@ -68,6 +71,7 @@ export function islandSvg(isle: Island, players = true): string {
   s += `<g filter="url(#gouache)">` + land(p, r);
   for (const [x, y, k, seed, kind] of [[448, 268, 0.62, 1, 'pine'], [480, 256, 0.75, 2, 'pine'], [512, 246, 0.6, 3, 'pine'], [298, 318, 0.55, 4, 'bare'], [326, 306, 0.7, 5, 'pine'], [354, 300, 0.58, 6, 'pine'], [200, 372, 0.7, 7, 'pine'], [684, 366, 0.8, 14, 'pine'], [664, 352, 0.58, 15, 'pine'], [168, 446, 0.72, 8, 'round']] as const) s += tree(x, y, k, p, seed, kind);
   s += lighthouse(664, 238, 0.92, p) + prop('tank', isle.props.tank ?? 0, p).repeat(isle.props.tank ? 1 : 0) + cottage(560, 296, 0.82, p);
+  if (isle.props.footing) s += prop('footing', isle.props.footing, p);
   if (isle.props.boardwalk) s += prop('boardwalk', isle.props.boardwalk, p);
   if (isle.month === 3) for (const [x, y, a] of [[232, 470, 34], [640, 404, 30], [420, 556, 36], [520, 286, 24]]) s += blob([[x - a, y], [x - a * 0.4, y - a * 0.24], [x + a * 0.6, y - a * 0.2], [x + a, y + 2], [x, y + a * 0.25]], '#f6f3ea', 'opacity=".9"');
   for (let i = 0; i < 46; i++) {
@@ -83,6 +87,8 @@ export function islandSvg(isle: Island, players = true): string {
   things.push([410, wall([[150, 420], [172, 398], [196, 386]], p)], [530, wall([[560, 528], [606, 522], [650, 526]], p)], [446, wall([[446, 462], [478, 458], [506, 462]], p)]);
   things.push([540, tree(690, 500, 0.8, p, 9, 'bare')], [546, tree(312, 540, 0.5, p, 10, 'round')], [575, tree(612, 566, 0.85, p, 11)], [577, tree(578, 574, 0.6, p, 12)]);
   if (isle.props.larder) things.push([560, prop('larder', isle.props.larder, p)]);
+  if (isle.props.lanterns) things.push([400, prop('lanterns', isle.props.lanterns, p)]);
+  if (isle.props.seawall) things.push([606, prop('seawall', isle.props.seawall, p)]);
   if (isle.props.beacon) things.push([562, prop('beacon', isle.props.beacon, p)]);
   s += '</g><g filter="url(#fine)">' + things.sort((a, b) => a[0] - b[0]).map((t) => t[1]).join('');
   for (const [x, y, k] of [[72, 616, 0.9], [760, 588, 1.15], [716, 612, 0.75], [424, 628, 0.7], [462, 636, 0.5]]) s += rock(x, y, k, p);

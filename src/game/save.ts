@@ -10,7 +10,10 @@ type Step = (raw: Raw) => Raw;
  * 저장 모양을 바꿀 때는 SAVE_VERSION을 올리고, 여기에 이전 버전에서 다음 버전으로 바꾸는 함수를 더한다.
  * 이미 있는 함수와 tests/fixtures의 견본은 고치거나 지우지 않는다.
  */
-export const STEPS: Record<number, Step> = {};
+export const STEPS: Record<number, Step> = {
+  // 되돌리기와 놓친 부탁 알림이 생겼다
+  1: (s) => ({ ...s, m: s.m && { ...s.m, undo: null, last: s.m.last && { ...s.m.last, missed: null } } }),
+};
 
 export function migrate(raw: Raw, steps = STEPS, target = SAVE_VERSION): Raw {
   let save = structuredClone(raw);
@@ -38,11 +41,13 @@ function checkIsland(i: Raw): void {
 }
 const result = (r: unknown) => must(['success', 'partial', 'collapse'].includes(r as string));
 
+const standing = (b: Raw) => { building(b.id); num(b.month, 1, 12); bool(b.broken); num(b.mended, 0, 999); num(b.scar, 0, 99); };
+
 /** 밖에서 들어온 저장을 믿지 않고 모두 확인한다. */
 export function check(c: Raw): Campaign {
   num(c.rng, -(2 ** 31), 2 ** 31); num(c.month, 1, 13); must(PHASES.includes(c.phase));
   pair(c.names, (n) => str(n, 16)); pair(c.seq, (n) => num(n, 0, 1e9)); pair(c.ready, bool);
-  list(c.buildings, 30, (b) => { building(b.id); num(b.month, 1, 12); bool(b.broken); num(b.mended, 0, 999); num(b.scar, 0, 99); });
+  list(c.buildings, 30, standing);
   record(c.bonds, -9, 9); record(c.props, 0, 1); maybe(c.result, result);
   list(c.places, 12, (p) => { num(p.month, 1, 12); id(p.spot); str(p.name, 30); });
   list(c.choices, 12, (x) => { num(x.month, 1, 12); id(x.id); pair(x.votes, id); });
@@ -59,10 +64,16 @@ export function check(c: Raw): Campaign {
     for (const k of ['queue', 'helped', 'missed']) list(m[k], 60, id);
     for (const k of ['menu', 'built', 'broke', 'mended']) list(m[k], 99, building);
     for (const k of ['litCount', 'blocked', 'short']) num(m[k], 0, 99);
-    list(m.goals, 4, (g) => { must(['build', 'requests', 'lit', 'deposit', 'keep'].includes(g.t)); num(g.n, 1, 99); str(g.text, 80); if (g.t === 'deposit') id(g.prop); if (g.t === 'deposit' || g.t === 'keep') must(RES.includes(g.res)); });
+    list(m.goals, 4, (g) => { must(['build', 'requests', 'lit', 'stand', 'guard', 'deposit', 'keep'].includes(g.t)); num(g.n, 1, 99); str(g.text, 80); if (g.t === 'deposit') id(g.prop); if (g.t === 'deposit' || g.t === 'keep') must(RES.includes(g.res)); });
     list(m.given, 4, (n) => num(n, 0, 99)); must(m.given.length === m.goals.length);
-    maybe(m.last, (l) => { must(WEATHERS.includes(l.weather)); maybe(l.broke, building); list(l.lack, 4, (k) => must(RES.includes(k))); num(l.round, 1, ROUNDS); num(l.hope, 0, HOPE_MAX); num(l.ate, 0, 9); num(l.burned, 0, 9); bool(l.lit); bool(l.blocked); });
+    maybe(m.last, (l) => { must(WEATHERS.includes(l.weather)); maybe(l.broke, building); list(l.lack, 4, (k) => must(RES.includes(k))); num(l.round, 1, ROUNDS); num(l.hope, 0, HOPE_MAX); num(l.ate, 0, 9); num(l.burned, 0, 9); bool(l.lit); bool(l.blocked); maybe(l.missed, id); });
     list(m.log, 400, (l) => { num(l.round, 1, ROUNDS); must(l.who === null || l.who === 0 || l.who === 1); str(l.text, 200); });
+    maybe(m.undo, (u) => {
+      num(u.seat, 0, 1); must(u.stock); for (const k of RES) num(u.stock[k], 0, CAP);
+      list(u.given, 4, (n) => num(n, 0, 99)); must(u.given.length === m.goals.length); num(u.left, 0, 9); bool(u.lit); num(u.litCount, 0, 99); num(u.lines, 0, m.log.length);
+      for (const k of ['built', 'mended']) list(u[k], 99, building);
+      list(u.buildings, 30, standing);
+    });
   });
   return c as Campaign;
 }

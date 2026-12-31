@@ -1,41 +1,45 @@
 import { monthOf } from '../../story';
 import { RES, ROUNDS, type Action, type Res } from '../shared/types';
-import { act, gatherGet, have, needs, Refusal, repairCost, requestOf, tradeGet } from './engine';
+import { act, gatherGet, have, needs, Refusal, repairCost, requestOf, tradeGet, works } from './engine';
 import type { Campaign } from './types';
 
-export interface Skill { /** 라운드마다 상대의 말을 놓칠 확률 */ miss: number; /** 행동마다 엉뚱한 일을 할 확률 */ slip: number }
+export interface Skill {
+  /** 라운드마다 상대의 말을 놓칠 확률. 날씨와 부탁을 따로 놓친다 */ miss: number;
+  /** 행동마다 엉뚱한 일을 할 확률 */ slip: number;
+  /** 날씨를 모를 때도 등대를 켜 둘 확률 */ guess: number;
+}
 /** 서로 말로 전하며 하지만 가끔 놓치고 실수하는 두 사람 */
-export const USUAL: Skill = { miss: 0.2, slip: 0.2 };
+export const USUAL: Skill = { miss: 0.2, slip: 0.2, guess: 0 };
 /** 규칙만 겨우 아는 두 사람. 실패가 이어지는지 볼 때 쓴다 */
-export const CLUMSY: Skill = { miss: 1, slip: 1 };
+export const CLUMSY: Skill = { miss: 1, slip: 1, guess: 0 };
 
-/** 한 라운드를 둔다. 날씨는 이번 라운드 것만, 부탁은 지금 온 것만 본다. */
+/** 한 라운드를 둔다. 섬지기는 날씨를, 뱃사람은 부탁을 늘 알고, 상대의 것은 전해 들었을 때만 안다. */
 function playRound(c: Campaign, skill: Skill, rnd: () => number): void {
-  const m = c.m!, s = m.stock, month = c.month, round = m.round;
-  const told = rnd() >= skill.miss;
-  const storm = told && m.sky[round - 1] === 'storm';
-  const rule = monthOf(month)?.rule?.id;
-  const snow = told && rule === 'ice' && m.sky[round - 1] === 'snow', fog = told && rule === 'fog' && m.sky[round - 1] === 'fog';
-  const request = told && m.request ? requestOf(c, m.request.id)! : null;
+  const m = c.m!, s = m.stock, round = m.round, rule = monthOf(c.month)?.rule?.id;
+  const heardSky = rnd() >= skill.miss, heardAsk = rnd() >= skill.miss, sky = heardSky ? m.sky[round - 1] : null;
   const attempt = (seat: 0 | 1, a: Action) => { try { act(c, seat, a); return true; } catch (e) { if (e instanceof Refusal) return false; throw e; } };
-  const goal = (t: string) => m.goals.findIndex((g, i) => g.t === t && have(m, i) < g.n);
-  const cost = (k: Res) => request?.cost[k] ?? 0;
-  /** 아직 다 모으지 못한 보태기 목표 */
-  const piles = () => m.goals.flatMap((g, i) => (g.t === 'deposit' && have(m, i) < g.n ? [{ i, res: g.res, lack: g.n - have(m, i) }] : []));
+  const open = (t: string) => m.goals.some((g, i) => g.t === t && have(c, m, i) < g.n);
+  const has = (t: string) => m.goals.some((g) => g.t === t);
+  // 종탑이 대신 막아 줄 폭풍이나, 목표를 채운 뒤의 폭풍에는 등유를 아낀다
+  const bell = works(c, 'belfry') && !m.log.some((l) => l.text.startsWith('종탑이'));
+  const lamp = (sky === 'storm' && !bell && (!has('guard') || open('guard') || s.oil > 3)) || (!heardSky && rnd() < skill.guess);
+  const piles = () => m.goals.flatMap((g, i) => (g.t === 'deposit' && have(c, m, i) < g.n ? [{ i, res: g.res, lack: g.n - have(c, m, i) }] : []));
   const wants = (k: Res) => piles().find((p) => p.res === k)?.lack ?? 0;
-  const toBuild = () => ['workshop', 'dryer', 'pier', 'cellar', 'shelter', 'belfry', 'smithy'].find((id) => m.menu.includes(id) && !c.buildings.some((b) => b.id === id)) ?? null;
-  const wantBuild = () => round <= 6 || goal('build') >= 0;
-  const litGoal = () => { const i = goal('lit'); return i >= 0 && m.goals[i].n - have(m, i) >= ROUNDS - round + 1 - 2; };
+  /** 이 자리가 아는 부탁의 값 */
+  const asked = (seat: 0 | 1, k: Res) => (m.request && (seat || heardAsk) ? requestOf(c, m.request.id)!.cost[k] ?? 0 : 0);
+  const toBuild = () => ['workshop', 'dryer', 'pier', 'cellar', 'belfry', 'shelter', 'smithy'].find((id) => m.menu.includes(id) && !c.buildings.some((b) => b.id === id)) ?? null;
+  const wantBuild = () => (round <= 4 || open('build') || open('stand')) && !!toBuild();
+  const need = needs(c, round);
   const share = () => {
-    const need = needs(c, round);
-    if (request && m.request && RES.every((k) => s[k] >= cost(k) + (k === 'fish' ? need.fish : k === 'oil' ? need.oil : 0))) attempt(1, { t: 'give' });
+    const r = m.request && requestOf(c, m.request.id);
+    if (r && RES.every((k) => s[k] >= (r.cost[k] ?? 0) + (k === 'fish' ? need.fish : k === 'oil' ? need.oil : 0))) attempt(1, { t: 'give' });
     for (const p of piles()) {
-      const basic = p.res === 'fish' ? need.fish : p.res === 'oil' ? need.oil + (storm && !m.lit ? 1 : 0) : 0;
-      const asked = request && m.request ? cost(p.res) : 0;
-      const spare = p.res === 'wood' ? 1 + (round < 5 && toBuild() ? 2 : 0) : p.res === 'stone' && round < 5 && toBuild() ? 1 : 0;
-      // 마지막 라운드에는 희망이 넉넉하면 배고픔을 감수하고 채운다
-      const push = round === ROUNDS && m.hope > 2 && s[p.res] >= p.lack;
-      while (s[p.res] > (push ? 0 : basic + asked + spare) && attempt(round % 2 ? 0 : 1, { t: 'deposit', goal: p.i }));
+      const seat = p.res === 'wood' || p.res === 'stone' ? 0 : 1;
+      const basic = p.res === 'fish' ? need.fish : p.res === 'oil' ? need.oil + (lamp && !m.lit ? 1 : 0) : p.res === 'wood' ? 1 + (wantBuild() ? 2 : 0) : wantBuild() ? 1 : 0;
+      // 마지막 라운드에는 남길 까닭이 없다
+      const rest = round === ROUNDS && seat === 0 ? 0 : basic + asked(seat, p.res);
+      const n = Math.min(s[p.res] - rest, p.lack);
+      if (n > 0) attempt(seat, { t: 'deposit', goal: p.i, n });
     }
   };
   const any = (seat: 0 | 1): Action => {
@@ -44,29 +48,32 @@ function playRound(c: Campaign, skill: Skill, rnd: () => number): void {
     return r < 0.5 ? { t: 'fish' } : r < 0.8 ? { t: 'trade', get: Array.from({ length: tradeGet(c) }, () => (['wood', 'stone', 'oil'] as const)[Math.floor(rnd() * 3)]) } : { t: 'light' };
   };
   const keeper = (): Action => {
-    const hurt = c.buildings.find((b) => b.broken);
+    const hurt = c.buildings.find((b) => b.broken), id = toBuild();
     if (hurt && s.wood >= repairCost(c)) return { t: 'repair', id: hurt.id };
-    const id = toBuild();
     if (id && wantBuild() && s.wood >= 2 && s.stone >= 1) return { t: 'build', id };
-    const lackW = cost('wood') + (id && wantBuild() ? 2 : 0) + (Math.min(4, wants('wood')) || 1) - s.wood;
-    const lackS = cost('stone') + (id && wantBuild() ? 1 : 0) + Math.min(4, wants('stone')) - s.stone;
-    return { t: 'gather', res: lackW >= lackS ? (s.wood + gatherGet(c) > 10 ? 'stone' : 'wood') : 'stone' };
+    const lackW = asked(0, 'wood') + (wantBuild() ? 2 : 0) + (Math.min(6, wants('wood')) || 1) - s.wood;
+    const lackS = asked(0, 'stone') + (wantBuild() ? 1 : 0) + Math.min(6, wants('stone')) - s.stone;
+    const wood = asked(0, 'wood') > s.wood || (asked(0, 'stone') <= s.stone && lackW >= lackS);
+    return { t: 'gather', res: wood ? (s.wood + gatherGet(c) > 10 ? 'stone' : 'wood') : s.stone + gatherGet(c) > 10 ? 'wood' : 'stone' };
   };
   const sailor = (left: number): Action => {
-    const need = needs(c, round);
-    const wantLight = !m.lit && (storm || litGoal() || fog);
-    if (wantLight && s.oil >= 1 && (storm || s.oil > need.oil || litGoal())) return { t: 'light' };
-    const oilWant = need.oil + (wantLight ? 1 : 0) + (request && m.request ? cost('oil') : 0) + (Math.min(2, wants('oil')) || 1) - s.oil;
+    const light = !m.lit && lamp;
+    if (light && s.oil >= 1) return { t: 'light' };
+    const oilWant = need.oil + (light ? 1 : 0) + asked(1, 'oil') + (Math.min(2, wants('oil')) || (has('guard') ? 2 : 1)) - s.oil;
     const get = () => {
-      const out: Res[] = [];
-      const have = { ...s };
-      while (out.length < tradeGet(c)) { const k: Res = have.oil < (wants('oil') ? 8 : 5) ? 'oil' : have.wood <= have.stone ? 'wood' : 'stone'; out.push(k); have[k]++; }
+      const out: Res[] = [], have = { ...s };
+      while (out.length < tradeGet(c)) {
+        const k: Res = have.oil < (wants('oil') ? 8 : need.oil + 2 + asked(1, 'oil')) ? 'oil' : asked(1, 'wood') > have.wood ? 'wood' : asked(1, 'stone') > have.stone ? 'stone' : wants('stone') ? 'stone' : 'wood';
+        out.push(k); have[k]++;
+      }
       return out;
     };
-    if (oilWant > 0 && s.fish >= 2 && (s.fish - 2 + (left - 1) * (snow ? 1 : 2) >= need.fish || s.oil < need.oil)) return { t: 'trade', get: get() };
-    if (s.fish >= need.fish + 2 + (wants('fish') ? 4 : 0) && wants('oil')) return { t: 'trade', get: get() };
-    if (s.fish >= 8 && s.oil < 6) return { t: 'trade', get: get() };
-    return s.fish >= 10 ? { t: 'trade', get: get() } : { t: 'fish' };
+    const catchable = (left - 1) * (rule === 'ice' && sky === 'snow' ? 1 : 2);
+    if (s.fish >= 2 && oilWant > 0 && (s.fish - 2 + catchable >= need.fish || s.oil < need.oil)) return { t: 'trade', get: get() };
+    // 안개가 낀 줄 알면 교역을 다음 라운드로 미룬다
+    if (rule === 'fog' && sky === 'fog' && !m.lit && s.fish < 7 && round < ROUNDS) return { t: 'fish' };
+    if (s.fish >= need.fish + 2 + asked(1, 'fish') && (wants('oil') || wants('wood') || wants('stone'))) return { t: 'trade', get: get() };
+    return s.fish >= 9 ? { t: 'trade', get: get() } : { t: 'fish' };
   };
   for (let i = 0; i < 3; i++) for (const seat of [1, 0] as const) {
     const a = rnd() < skill.slip ? any(seat) : seat ? sailor(m.left[1]) : keeper();

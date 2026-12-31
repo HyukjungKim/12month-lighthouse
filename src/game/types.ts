@@ -9,7 +9,10 @@ export interface MonthState {
   goals: Goal[]; given: number[]; menu: string[];
   built: string[]; helped: string[]; missed: string[]; litCount: number; blocked: number; broke: string[]; mended: string[]; short: number;
   last: RoundResult | null; log: LogLine[];
+  /** 마지막 행동 바로 전의 모습. 되돌릴 수 없는 일 뒤에는 null */
+  undo: Undo | null;
 }
+export interface Undo { seat: 0 | 1; stock: Stock; given: number[]; left: number; lit: boolean; litCount: number; built: string[]; mended: string[]; buildings: Building[]; lines: number }
 export interface Campaign {
   v: number; rng: number; month: number; phase: Phase; names: Pair<string>; seq: Pair<number>; ready: Pair<boolean>;
   buildings: Building[]; bonds: Record<string, number>; places: Place[]; props: Record<string, number>;
@@ -18,7 +21,7 @@ export interface Campaign {
   votes: Pair<string | null>; agree: Pair<string | null>; proposal: { by: 0 | 1; name: string } | null;
 }
 
-export interface RequestDef { id: string; by: string; text: string; cost: Partial<Stock>; done: string }
+export interface RequestDef { id: string; by: string; text: string; cost: Partial<Stock>; /** 들어주면 바로 받는 답례 */ thanks: Partial<Stock>; done: string }
 export interface MonthStory {
   month: number; title: string; season: string;
   start: Stock;

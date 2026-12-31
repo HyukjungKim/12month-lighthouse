@@ -61,6 +61,24 @@ describe('규칙', () => {
       else { act(c, 1, { t: 'trade', get: ['oil', 'oil'] }); expect(c.m!.stock.oil).toBe(3); act(c, 1, { t: 'light' }); c.m!.stock.fish = 2; act(c, 1, { t: 'trade', get: ['oil', 'oil'] }); expect(c.m!.stock.oil).toBe(4); }
     }
   });
+  it('방금 한 일은 되돌리고, 상대가 움직이거나 비밀이 드러나는 일은 되돌릴 수 없다', () => {
+    const c = playing(); stock(c, 4, 4, 4, 4); const was = structuredClone(c);
+    for (const [s, a] of [[0, { t: 'gather', res: 'wood' }], [0, { t: 'build', id: 'dryer' }], [1, { t: 'trade', get: ['oil', 'oil'] }], [1, { t: 'light' }], [1, { t: 'fish' }], [0, { t: 'deposit', goal: 0, n: 3 }]] as const) { act(c, s, a as never); act(c, s, { t: 'undo' }); expect(c).toEqual(was); }
+    expect(() => act(c, 0, { t: 'undo' })).toThrow(Refusal);
+    act(c, 0, { t: 'gather', res: 'wood' }); expect(() => act(c, 1, { t: 'undo' })).toThrow(Refusal); act(c, 1, { t: 'fish' }); expect(() => act(c, 0, { t: 'undo' })).toThrow(Refusal);
+    act(c, 1, { t: 'end', on: true }); act(c, 0, { t: 'end', on: true }); expect(c.m!.undo).toBeNull();
+    const ice = playing(); ice.month = 2; act(ice, 1, { t: 'fish' }); expect(() => act(ice, 1, { t: 'undo' })).toThrow(Refusal);
+  });
+  it('부탁을 들어주면 답례를 받고, 놓치면 누구였는지 남는다', () => {
+    const c = playing(), r = monthOf(1)!.requests.find((x) => x.id === c.m!.request!.id)!; stock(c, 5, 5, 5, 5); act(c, 1, { t: 'give' });
+    for (const k of ['wood', 'stone', 'fish', 'oil'] as const) expect(c.m!.stock[k]).toBe(5 - (r.cost[k] ?? 0) + (r.thanks[k] ?? 0));
+    expect(c.m!.undo).toBeNull();
+    const d = playing(), by = monthOf(1)!.requests.find((x) => x.id === d.m!.request!.id)!.by; end(d); expect(d.m!.last!.missed).toBeNull(); end(d); expect(d.m!.last!.missed).toBe(by); expect(d.bonds[by]).toBe(-1);
+  });
+  it('처음부터 마음이 같으면 한 사람만 눌러도 정해지고, 늦게 누른 쪽도 거절되지 않는다', () => {
+    const c = playing(), { id } = monthOf(1)!.choice.options[0]; c.phase = 'choice'; c.result = 'partial'; act(c, 0, { t: 'vote', id }); act(c, 1, { t: 'vote', id });
+    act(c, 1, { t: 'agree', id }); expect(c.phase).toBe('naming'); act(c, 0, { t: 'agree', id }); expect(c.choices).toHaveLength(1);
+  });
   it('월말 선택은 둘이 같은 답을 골라야 정해진다', () => {
     const c = playing(), [a, b] = monthOf(1)!.choice.options; c.phase = 'choice'; c.result = 'partial';
     expect(() => act(c, 0, { t: 'agree', id: a.id })).toThrow(Refusal);

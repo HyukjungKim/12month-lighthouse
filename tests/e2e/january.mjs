@@ -49,6 +49,8 @@ async function round(k, s) {
     if (ruined && stock.wood) { await click(k, 'sheet:repair'); await act(k, `do:repair:${ruined.id}`); }
     else if (free && stock.wood >= 2 && stock.stone >= 1) { await click(k, 'sheet:build'); if (i === 0) await shot(k, `build-${n}`); await act(k, `do:build:${free.id}`); }
     else if (stock.wood < 10 || stock.stone < 10) await act(k, `do:gather:${stock.stone >= 10 || (stock.wood <= stock.stone * 2 && stock.wood < 10) ? 'wood' : 'stone'}`);
+    const g = k.view.play.goals[0], rest = Math.min(k.view.play.stock.stone - 1, g.n - g.have);
+    if (rest > 0) { await click(k, 'sheet:pile:0'); await act(k, `do:deposit:0:${rest}`); }
     const q = s.view.play;
     if (storm && !q.lit && q.stock.oil) await act(s, 'do:light');
     else if (q.stock.fish >= 4) { await click(s, 'sheet:trade'); for (let j = 0; j < tradeGet; j++) await click(s, 'want:oil'); await act(s, 'trade'); }
@@ -80,7 +82,7 @@ try {
     if (r === 3) { await k.page.waitForTimeout(600); await shot(k, 'event'); }
     if (r === 5) {
       // 5라운드 도중에 한 명은 행동하고, 창 두 개와 서버를 모두 닫았다가 다시 연다
-      await read(k); await act(k, 'do:gather:stone'); const before = structuredClone(k.view.play);
+      await read(k); await act(k, k.view.play.stock.stone < 10 ? 'do:gather:stone' : 'do:gather:wood'); const before = structuredClone(k.view.play);
       await k.page.close(); await s.page.close(); await down(); await up();
       [k, s] = [watch(await ctx[0].newPage(), 0), watch(await ctx[1].newPage(), 1)];
       for (const p of [k, s]) { await p.page.goto(URL); await click(p, 'resume'); await until(() => p.view, '이어하기'); }

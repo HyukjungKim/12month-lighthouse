@@ -12,6 +12,8 @@ npm run dev        # http://localhost:8787
 npm test           # 규칙, 500번 이어 하기, 저장과 복구, 비밀 정보
 npm run bot        # 월별 성공률 보고
 npm run test:e2e   # 브라우저 창 2개로 1월 끝까지 (Playwright 1.63 필요)
+node tests/e2e/comfort.mjs  # 뒤로 가기, 연타, 되돌리기, 작은 화면
+node tools/cover.mjs         # 섬 그림을 바꾼 뒤 첫 화면 그림 다시 굽기
 ```
 
 ## Cloudflare 배포
@@ -38,4 +40,5 @@ npm run test:e2e   # 브라우저 창 2개로 1월 끝까지 (Playwright 1.63 �
 - 방은 자동으로 지우지 않습니다.
 - `wrangler.jsonc`의 `migrations`에 이미 있는 줄은 고치지 않습니다.
 - 저장 모양을 바꾸면 `SAVE_VERSION`을 올리고 `src/game/save.ts`의 `STEPS`에 변환을 더합니다. `tests/fixtures`의 견본은 지우지 않습니다.
+- 달마다 '말로 전하면 성공률이 확실히 높다'는 테스트를 통과해야 합니다.
 - 달을 추가할 때는 `story/index.ts`의 `MONTHS`에 더합니다. 기다리던 방은 저절로 이어집니다.

@@ -10,16 +10,16 @@ function playView(c: Campaign, seat: 0 | 1): PlayView | null {
   const event = story.events.find((e) => e.round === m.round);
   const v: PlayView = {
     round: m.round, stock: m.stock, hope: m.hope, left: m.left, ended: m.ended, lit: m.lit,
-    goals: m.goals.map((g, i) => ({ text: g.text, t: g.t, n: g.n, have: Math.min(g.n, have(m, i)), res: 'res' in g ? g.res : null })),
+    goals: m.goals.map((g, i) => ({ text: g.text, t: g.t, n: g.n, have: Math.min(g.n, have(c, m, i)), res: 'res' in g ? g.res : null })),
     buildings: m.menu.map((id) => { const b = c.buildings.find((x) => x.id === id); return { id, ...BUILDINGS[id], built: !!b, broken: !!b?.broken }; }),
-    last: m.last, log: m.log.slice(-12),
+    last: m.last && { ...m.last, missedName: FOLK.find((f) => f.id === m.last!.missed)?.name ?? null }, undo: m.undo?.seat === seat && !m.ended[seat], log: m.log.slice(-12),
     event: event ? { key: `${c.month}-${m.round}`, pages: event.pages(c) } : null,
     need: needs(c, m.round), tradeGet: tradeGet(c), gatherGet: gatherGet(c),
   };
   if (seat === KEEPER) v.sky = m.sky[m.round - 1];
   if (seat === SAILOR) {
     const r = m.request && requestOf(c, m.request.id);
-    v.request = r ? { by: r.by, name: FOLK.find((f) => f.id === r.by)!.name, text: r.text, cost: r.cost, until: m.request!.until } : null;
+    v.request = r ? { by: r.by, name: FOLK.find((f) => f.id === r.by)!.name, text: r.text, cost: r.cost, thanks: r.thanks, until: m.request!.until } : null;
   }
   return v;
 }
@@ -47,7 +47,7 @@ export function viewFor(c: Campaign, seat: 0 | 1, link: Pick<GameView, 'code' | 
     pages: c.phase === 'intro' ? story!.intro(c) : c.phase === 'outcome' ? story!.outcome(c, c.result!) : [],
     result: ['outcome', 'choice', 'naming', 'diary'].includes(c.phase) ? c.result : null,
     play: playView(c, seat), choice: choiceView(c, seat),
-    naming: c.phase === 'naming' ? { spot: story!.spot.id, text: story!.spot.text, proposal: c.proposal } : null,
+    naming: c.phase === 'naming' ? { spot: story!.spot.id, text: story!.spot.text, chosen: story!.choice.options.find((o) => o.id === c.choices.at(-1)?.id)?.label ?? '', proposal: c.proposal } : null,
     diaries: c.diaries,
     bonds: c.phase === 'lobby' ? [] : FOLK.filter((f) => f.id in c.bonds || (story?.folk ?? []).includes(f.id)).map((f) => ({ id: f.id, name: f.name, level: c.bonds[f.id] ?? 0 })),
   };
