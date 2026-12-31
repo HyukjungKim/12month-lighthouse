@@ -1,0 +1,41 @@
+# 등대섬의 열두 달
+
+둘이 각자 폰으로 접속해, 한 달에 한 판씩 이어 가는 협동 웹게임입니다. 지금은 1월부터 3월까지 할 수 있습니다.
+
+> **스포일러 주의:** `story/` 폴더에는 앞으로의 이야기가 모두 적혀 있습니다. 직접 플레이할 사람은 열지 마세요.
+
+## 실행과 검사
+
+```bash
+npm install
+npm run dev        # http://localhost:8787
+npm test           # 규칙, 500번 이어 하기, 저장과 복구, 비밀 정보
+npm run bot        # 월별 성공률 보고
+npm run test:e2e   # 브라우저 창 2개로 1월 끝까지 (Playwright 1.63 필요)
+```
+
+## Cloudflare 배포
+
+1. Cloudflare의 **Workers & Pages**에서 새 Worker를 만들며 이 GitHub 저장소를 가져옵니다.
+2. Worker 이름은 `12month-lighthouse`로 적습니다. `wrangler.jsonc`의 `name`과 같아야 합니다.
+3. 배포 명령은 `npx wrangler deploy`, 운영 브랜치는 `main`으로 둡니다. 빌드 명령은 비워 둡니다.
+
+이후 `main`에 올릴 때마다 자동으로 배포됩니다.
+
+## 구조
+
+| 위치 | 역할 |
+|---|---|
+| `src/game/` | 규칙, 저장, 봇. 서버와 테스트가 함께 사용 |
+| `src/worker/` | 방 만들기와 실시간 접속 (Durable Object 하나가 방 하나) |
+| `src/client/` | 화면. 그림은 `art/`에서 코드로 그립니다 |
+| `story/` | 이야기와 달마다의 수치. 서버에만 있고 지금 장면만 폰으로 보냅니다 |
+
+방/접속 코드는 `paint-what-you-say`와 `landing-airport`에서 복사해 고쳤습니다.
+
+## 저장을 지키는 규칙
+
+- 방은 자동으로 지우지 않습니다.
+- `wrangler.jsonc`의 `migrations`에 이미 있는 줄은 고치지 않습니다.
+- 저장 모양을 바꾸면 `SAVE_VERSION`을 올리고 `src/game/save.ts`의 `STEPS`에 변환을 더합니다. `tests/fixtures`의 견본은 지우지 않습니다.
+- 달을 추가할 때는 `story/index.ts`의 `MONTHS`에 더합니다. 기다리던 방은 저절로 이어집니다.

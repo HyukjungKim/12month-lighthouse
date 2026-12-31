@@ -1,0 +1,27 @@
+{
+  "name": "12month-lighthouse",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "vite build",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bot": "vite-node tools/bot-report.ts",
+    "test:e2e": "node tests/e2e/january.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "@fontsource/gaegu": "^6.0.1",
+    "@fontsource/gowun-batang": "^6.0.1",
+    "@fontsource/gowun-dodum": "^6.0.1"
+  }
+}
