@@ -40,7 +40,7 @@ export function viewFor(c: Campaign, seat: 0 | 1, link: Pick<GameView, 'code' | 
   const story = monthOf(c.month), last = lastDiary(c);
   const before = c.phase === 'diary' ? c.diaries.at(-2)?.island : last?.island;
   return {
-    ...link, seat, seq: c.seq[seat], names: c.names, phase: c.phase, month: c.month,
+    ...link, solo: c.solo, seat, seq: c.seq[seat], names: c.names, phase: c.phase, month: c.month,
     title: c.phase === 'lobby' ? '' : (story?.title ?? ''), season: story?.season ?? '',
     rule: c.phase !== 'lobby' && story?.rule ? { title: story.rule.title, text: story.rule.text } : null,
     ready: c.ready, island: c.phase === 'lobby' ? firstIsland() : c.phase === 'waiting' && last ? last.island : islandOf(c), before: before ?? firstIsland(),

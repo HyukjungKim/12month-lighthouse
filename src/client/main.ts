@@ -14,7 +14,7 @@ import { SLOT, SPOTS } from './art/island';
 import { diaryImage, image, keyOf, picture, STAMP, type Art } from './art/paint';
 import { portrait } from './art/people';
 import { esc, morph } from './dom';
-import { connect, currentRoom, forgetCurrent, forgetLast, lastRoom, remember, type Link, type LinkState } from './net';
+import { connect, currentRoom, forgetCurrent, forget, lastRoom, soloRoom, remember, type Link, type LinkState } from './net';
 import { ambience, isMuted, setMuted, sfx, type SoundName } from './sound';
 import { setWeather } from './weather';
 
@@ -56,7 +56,12 @@ function home(): string {
   <section class="desk">${ui.notice ? `<p class="notice">${esc(ui.notice)}</p>` : ''}
   ${last ? btn('resume', `${esc(last)}번 섬 이어하기`, 'main') : ''}${btn('create', '새 섬 시작하기', last ? '' : 'main', ui.busy)}
   <form data-form="join" class="row"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리"><button class="btn">들어가기</button></form>
+  ${btn('sheet:solo', '혼자 연습하기', '', ui.busy)}
   <div class="small-row">${btn('sheet:restore', '복구 코드로 불러오기', 'text')}${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기', 'text')}</div></section></main>`;
+}
+function soloSheet(): string {
+  const old = soloRoom();
+  return `<h2>혼자 연습하기</h2><p>섬지기와 뱃사람을 번갈아 맡아요. 규칙은 둘이 할 때와 같고, 둘이 하는 섬에는 영향을 주지 않아요.</p><p class="notice">이야기도 진짜 섬과 같아요. 둘이 처음 보고 싶은 달은 연습에서 미리 하지 마세요.</p>${old ? btn('resume:solo', `${esc(old)}번 연습 이어하기`, 'main') : ''}${btn('solo', old ? '1월부터 새로 연습하기' : '연습 시작하기', old ? '' : 'main', ui.busy)}`;
 }
 function restoreSheet(): string {
   return `<h2>복구 코드로 불러오기</h2><p>저장해 둔 코드를 모두 붙여 넣거나 파일을 고르세요. 새 방이 만들어지고, 예전 방은 그대로 남아요.</p><form data-form="restore"><textarea id="restore" rows="5" placeholder="DEUNGDAE1-…" aria-label="복구 코드"></textarea><label class="btn file">파일 고르기<input type="file" id="restore-file" accept=".txt,text/plain"></label><button class="btn main" ${ui.busy ? 'disabled' : ''}>불러오기</button></form>`;
@@ -105,9 +110,9 @@ function play(v: GameView, p: PlayView): string {
   // 이름이 같은 것은 두 사람의 몫으로 나뉜 하나의 목표다
   const goals = [...new Set(p.goals.map((g) => g.text))].map((text) => `<div class="goal"><span>${esc(text)}</span><div>${p.goals.map((g, i) => (g.text === text ? bar(g, i, g.res ? RES_ICON[g.res] : '') : '')).join('')}</div></div>`).join('');
   return `<div class="play"><header class="bar"><div><b>${v.month}월 ${p.round}라운드</b><span class="rounds">${Array.from({ length: 8 }, (_, i) => `<i class="${i < p.round - 1 ? 'past' : i === p.round - 1 ? 'now' : ''}"></i>`).join('')}</span></div><div class="hope ${fx.hope ? (fx.hope > 0 ? 'up' : 'down') : ''}" data-key="h${fx.hope ? fx.n : ''}" aria-label="희망 ${p.hope}">${ICON.heart}<b>${p.hope}</b><small>희망</small></div><button class="icon" data-act="sheet:menu" aria-label="메뉴">${ICON.menu}</button></header>
-  <div class="stage ${p.lit ? 'lit' : ''}"><div class="view">${art({ island: v.island }, '', '우리 섬')}<div class="beam"></div>${tags(v.island)}${fx.spot ? `<div class="dust" data-key="p${fx.n}" style="${at(fx.spot)}">${'<i></i>'.repeat(7)}</div>` : ''}</div><canvas id="fx"></canvas><button class="whole" data-act="sheet:isle" aria-label="섬 전체 보기"></button><button class="log" data-act="sheet:log" data-key="log${ui.flash}">${p.log.length ? `${p.log.at(-1)!.who === null ? '' : `${esc(v.names[p.log.at(-1)!.who!])}: `}${esc(p.log.at(-1)!.text)}` : v.rule ? `새 규칙: ${esc(v.rule.title)}` : '있었던 일이 여기에 적혀요'}</button></div>
+  <div class="stage ${p.lit ? 'lit' : ''}"><div class="view">${art({ island: v.island }, '', '우리 섬')}<div class="beam"></div>${tags(v.island)}${fx.spot ? `<div class="dust" data-key="p${fx.n}" style="${at(fx.spot)}">${'<i></i>'.repeat(7)}</div>` : ''}</div><canvas id="fx"></canvas><button class="whole" data-act="sheet:isle" aria-label="섬 전체 보기"></button><button class="log" data-act="sheet:log" data-key="log${ui.flash}">${p.log.length ? `${p.log.at(-1)!.who === null ? '' : `${esc(v.names[p.log.at(-1)!.who!])}: `}${esc(p.log.at(-1)!.text)}` : v.rule ? `새 규칙: ${esc(v.rule.title)}` : '있었던 일이 여기에 적혀요'}</button>${v.solo ? `<div class="hands" role="group" aria-label="맡은 역할">${([0, 1] as const).map((i) => `<button data-act="hand:${i}" class="${i === me ? 'on' : ''}" aria-pressed="${i === me}">${portrait(i ? 'sailor' : 'keeper')}<span>${i ? '뱃사람' : '섬지기'}<small>${p.ended[i] ? '마쳤어요' : '●'.repeat(p.left[i]) + '○'.repeat(3 - p.left[i])}</small></span></button>`).join('')}</div>` : ''}</div>
   <div class="stock">${RES.map(cell).join('')}</div>${secret}<div class="goals">${goals}</div><div class="acts n${me ? 3 : 4}">${acts}</div>
-  <footer><div class="who"><b>내 행동 ${'●'.repeat(left)}${'○'.repeat(3 - left)}</b>${p.undo ? '<button class="undo" data-act="do:undo">되돌리기</button>' : ''}<small>${esc(v.names[pal])}: ${!v.online[pal] ? '자리를 비웠어요' : p.ended[pal] ? '라운드를 마쳤어요' : `행동 ${p.left[pal]}번 남음`}</small></div>${ended ? `<button class="btn main waiting" data-act="do:end:0">상대 기다리는 중 (취소)</button>` : btn(left ? 'sheet:end' : 'do:end:1', '라운드 끝', left ? '' : 'main')}</footer></div>`;
+  <footer><div class="who"><b>내 행동 ${'●'.repeat(left)}${'○'.repeat(3 - left)}</b>${p.undo ? '<button class="undo" data-act="do:undo">되돌리기</button>' : ''}<small>${esc(v.names[pal])}: ${!v.online[pal] ? '자리를 비웠어요' : p.ended[pal] ? '라운드를 마쳤어요' : `행동 ${p.left[pal]}번 남음`}</small></div>${ended ? `<button class="btn main waiting" data-act="do:end:0">${v.solo ? '마친 것 취소' : '상대 기다리는 중 (취소)'}</button>` : btn(left ? 'sheet:end' : 'do:end:1', '라운드 끝', left ? '' : 'main')}</footer></div>`;
 }
 const at = (id: string) => { const s = SLOT[id]; return s ? `left:${s[0] / 8}%;top:${(s[1] - 34) / 7}%` : ''; };
 /** 라운드 끝에 폭풍이 지나가는 몇 초. 누르면 넘어간다. */
@@ -137,9 +142,9 @@ function startShow(s: Show): void {
 function choice(v: GameView): string {
   const c = v.choice!, me = v.seat, pal = 1 - me, label = (id: string) => c.options.find((o) => o.id === id)!.label;
   const list = (on: string | null, act: string, lock: boolean) => c.options.map((o) => `<button class="option ${on === o.id ? 'on' : ''}" data-act="${act}:${o.id}" ${lock ? 'disabled' : ''}><b>${esc(o.label)}</b><small>${esc(o.hint)}</small>${c.agree ? `<em>${[0, 1].filter((i) => c.agree![i] === o.id).map((i) => portrait(i ? 'sailor' : 'keeper')).join('')}</em>` : ''}</button>`).join('');
-  return `<main class="plain choice"><p class="over">${v.month}월의 마지막 밤</p><h2>${esc(c.question)}</h2>${c.votes
-    ? `<div class="reveal">${[0, 1].map((i) => `<div>${portrait(i ? 'sailor' : 'keeper')}<small>${esc(v.names[i])}의 마음</small><b>${esc(label(c.votes![i]))}</b></div>`).join('')}</div><p>${c.votes[0] === c.votes[1] ? '마음이 같았네요. 이대로 정할까요?' : '마음이 달랐네요. 상의한 뒤 둘 다 같은 답을 눌러 주세요.'}</p>${c.votes[0] === c.votes[1] ? btn(`agree:${c.votes[0]}`, '좋아요, 이대로 정하기', 'main') : list(c.agree![me], 'agree', false)}`
-    : `<p>상대에게 보이지 않아요. 솔직하게 골라 주세요.</p>${list(c.mine, 'vote', false)}<p class="tip">${c.mine ? (c.voted[pal] ? '' : `골랐어요. ${esc(v.names[pal])}의 선택을 기다려요. 그 전에는 바꿀 수 있어요.`) : c.voted[pal] ? `${josa(esc(v.names[pal]), '은', '는')} 이미 골랐어요.` : ''}</p>`}</main>`;
+  return `<main class="plain choice"><p class="over">${v.month}월의 마지막 밤</p><h2>${esc(c.question)}</h2>${v.solo && !c.votes ? `<div class="as">${portrait(me ? 'sailor' : 'keeper')}<b>${me ? '뱃사람' : '섬지기'}의 마음</b></div>` : ''}${c.votes
+    ? `<div class="reveal">${[0, 1].map((i) => `<div>${portrait(i ? 'sailor' : 'keeper')}<small>${esc(v.names[i])}의 마음</small><b>${esc(label(c.votes![i]))}</b></div>`).join('')}</div><p>${c.votes[0] === c.votes[1] ? '마음이 같았네요. 이대로 정할까요?' : v.solo ? '마음이 달랐네요. 하나로 정해 주세요.' : '마음이 달랐네요. 상의한 뒤 둘 다 같은 답을 눌러 주세요.'}</p>${c.votes[0] === c.votes[1] ? btn(`agree:${c.votes[0]}`, '좋아요, 이대로 정하기', 'main') : list(c.agree![me], 'agree', false)}`
+    : `<p>${v.solo ? '둘이 할 때는 서로 모르게 골라요. 역할마다 한 번씩 골라 주세요.' : '상대에게 보이지 않아요. 솔직하게 골라 주세요.'}</p>${list(c.mine, 'vote', false)}<p class="tip">${c.mine ? (c.voted[pal] ? '' : `골랐어요. ${esc(v.names[pal])}의 선택을 기다려요. 그 전에는 바꿀 수 있어요.`) : c.voted[pal] ? `${josa(esc(v.names[pal]), '은', '는')} 이미 골랐어요.` : ''}</p>`}</main>`;
 }
 function naming(v: GameView): string {
   const n = v.naming!, s = SPOTS[n.spot] ?? [400, 350], mine = n.proposal?.by === v.seat;
@@ -163,10 +168,11 @@ function sheet(v: GameView | null): string {
   const wrap = (body: string, close = true) => `<div class="veil" data-act="${close ? 'close' : ''}"></div><section class="sheet" role="dialog" aria-modal="true" data-key="${esc(ui.sheet)}">${body}${close ? btn('close', '닫기', 'text') : ''}</section>`;
   if (show) return '';
   if (name === 'restore') return wrap(restoreSheet());
+  if (name === 'solo') return wrap(soloSheet());
   if (!v) return '';
   if (v.rejoin) return wrap(`<h2>누가 들어오려고 해요</h2><p>${esc(v.names[1 - v.seat])}의 새 폰이 맞나요? 들어오게 하면 그 자리에 앉아요.</p>${btn('admit:1', '맞아요, 들어오게 하기', 'main')}${btn('admit:0', '아니에요', 'text')}`, false);
   if (name === 'rules') return wrap(RULES + (v.rule ? `<div class="rule"><b>${v.month}월의 규칙: ${esc(v.rule.title)}</b>${esc(v.rule.text)}</div>` : ''));
-  if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 섬</h2><div class="menu">${btn('sheet:rules', '규칙 보기')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div>${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기')}${btn('sheet:credits', '소리를 만든 사람들', 'text')}`);
+  if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 ${v.solo ? '연습 섬' : '섬'}</h2><div class="menu">${btn('sheet:rules', '규칙 보기')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${v.solo ? '' : btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div>${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기')}${btn('sheet:credits', '소리를 만든 사람들', 'text')}`);
   if (name === 'credits') return wrap(`<h2>소리를 만든 사람들</h2><p>위키미디어 공용에 공개된 녹음을 짧게 자르고 크기를 맞추어 썼어요.</p><ul class="credits">${CREDITS.map((c) => `<li><b>${esc(c.use)}</b><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a><small>${esc(c.by)} · ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)}</small></li>`).join('')}</ul>`);
   if (name === 'folk') return wrap(`<h2>섬의 이웃들</h2>${v.bonds.map((b) => `<div class="folk">${portrait(b.id)}<b>${esc(b.name)}</b><span>${b.level < 0 ? '조금 서운해해요' : b.level === 0 ? '아직 서먹해요' : b.level === 1 ? '인사를 나눠요' : b.level < 4 ? '자주 찾아와요' : '식구 같아요'}</span></div>`).join('')}`);
   if (name === 'album') { const i = Math.min(ui.album, v.diaries.length - 1), d = v.diaries[i]; return d ? wrap(`<div class="tabs">${v.diaries.map((x, k) => `<button data-act="album:${k}" class="${k === i ? 'on' : ''}">${x.month}월</button>`).join('')}</div>${sheetOf(d)}${btn(`save:${d.month}`, '이미지로 저장', '', ui.busy)}${compare(v.diaries[i - 1]?.island ?? FIRST, d.island, i === 0)}`) : ''; }
@@ -226,17 +232,17 @@ function receive(m: ServerMessage): void {
   else if (m.t === 'error') { toast(m.message); sent = null; queue = []; }
   else if (m.t === 'backup') ui.backup = m.code;
   else if (m.t === 'refused') {
-    const why = { missing: '없는 방이에요. 번호를 확인해 주세요', full: '두 자리가 모두 찼어요', denied: '상대가 들어오지 못하게 했어요', newer: '새 버전이 나왔어요. 새로고침해 주세요' }[m.reason];
-    if (m.reason === 'missing') forgetLast();
+    const why = { missing: '없는 방이에요. 번호를 확인해 주세요', full: '두 자리가 모두 찼어요', denied: '상대가 들어오지 못하게 했어요', newer: '새 버전이 나왔어요. 새로고침해 주세요', solo: '다른 창이나 폰에서 하고 있는 연습 섬이에요' }[m.reason];
+    if (m.reason === 'missing') forget(room);
     leave(why); return;
   } else if (m.t === 'view') {
-    const old = view; view = m.view; if (sent !== null && view.seq !== sent) sent = null;
+    const old = view; view = m.view; if (view.seat !== old?.seat) { sent = null; queue = []; } else if (sent !== null && view.seq !== sent) sent = null;
     if (old && old.phase !== view.phase) { if (!['menu', 'backup', 'album', 'folk', 'rules'].includes(ui.sheet)) ui.sheet = ''; toastBox.classList.remove('on'); scrollTo(0, 0); }
     const p = view.play, q = old?.play;
     react(old, view);
     if (p) {
       const line = p.log.at(-1);
-      if (q && q.round === p.round && line && line.who === 1 - view.seat && (p.log.length !== q.log.length || line.text !== q.log.at(-1)?.text)) ui.flash++;
+      if (q && q.round === p.round && line && line.who === 1 - view.seat && !view.solo && (p.log.length !== q.log.length || line.text !== q.log.at(-1)?.text)) ui.flash++;
       if (q && q.round !== p.round) { ui.sheet = 'round'; ui.trade = []; } else if (!ui.sheet) openEvent();
     }
   }
@@ -293,7 +299,7 @@ function send(action: Action): void {
     if (p && ['gather', 'fish'].includes(action.t) && queue.length < 2) queue.push({ round: p.round, action });
     return;
   }
-  if (link?.send({ t: 'act', seq: view.seq, action })) { sent = view.seq; const s = OWN[action.t === 'gather' ? action.res : action.t]; if (s) sfx(s, 0.75); }
+  if (link?.send({ t: 'act', seq: view.seq, seat: view.seat, action })) { sent = view.seq; const s = OWN[action.t === 'gather' ? action.res : action.t]; if (s) sfx(s, 0.75); }
   else { queue = []; toast('연결을 다시 잇는 중이에요. 잠시 뒤에 눌러 주세요'); }
 }
 /** 내 행동에 바로 나는 소리 */
@@ -308,7 +314,7 @@ async function open(path: string, body?: string): Promise<void> {
   try {
     const r = await fetch(path, { method: 'POST', body }), data = (await r.json()) as { code?: string; token?: string; error?: string };
     if (!data.code) throw new Error(data.error ?? '방을 만들지 못했어요');
-    if (data.token) remember(data.code, data.token);
+    if (data.token) remember(data.code, data.token, path === '/api/solo');
     enter(data.code);
   } catch (e) { ui.busy = false; toast(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '인터넷 연결을 확인해 주세요'); render(); }
 }
@@ -335,7 +341,9 @@ app.addEventListener('click', (e) => {
   const [k, a, b, c] = el.dataset.act!.split(':');
   if (!k) return;
   if (k === 'create') return void open('/api/rooms');
-  if (k === 'resume') return enter(lastRoom()!);
+  if (k === 'solo') return void open('/api/solo');
+  if (k === 'resume') return enter((a ? soloRoom() : lastRoom())!);
+  if (k === 'hand') { if (view && +a !== view.seat && link?.send({ t: 'hand', seat: +a as 0 | 1 })) sfx('page', 0.5); return; }
   if (k === 'leave') return leave();
   if (k === 'again') return enter(room);
   if (k === 'seat') { link?.send({ t: 'join', seat: +a as 0 | 1 }); return; }

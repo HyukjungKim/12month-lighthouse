@@ -6,11 +6,13 @@ export type ClientMessage =
   | { t: 'admit'; ok: boolean }
   | { t: 'backup' }
   /** seq는 이 자리에서 지금까지 받아들여진 행동 수. 두 번 눌러도 한 번만 처리된다. */
-  | { t: 'act'; seq: number; action: Action };
+  | { t: 'act'; seq: number; seat: 0 | 1; action: Action }
+  /** 연습 섬에서 맡을 역할을 바꾼다 */
+  | { t: 'hand'; seat: 0 | 1 };
 
-export type RefuseReason = 'missing' | 'full' | 'denied' | 'newer';
+export type RefuseReason = 'missing' | 'full' | 'denied' | 'newer' | 'solo';
 export type ServerMessage =
-  | { t: 'joined'; token: string }
+  | { t: 'joined'; token: string; solo: boolean }
   | { t: 'view'; view: GameView }
   | { t: 'backup'; code: string }
   | { t: 'error'; message: string }

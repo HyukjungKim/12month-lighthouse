@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLUMSY, playMonth, USUAL, type Skill } from '../../src/game/bot';
 import { act, newCampaign, SAVE_VERSION, wake } from '../../src/game/engine';
+import { monthOf } from '../../story';
+import { actAlone } from '../../src/game/solo';
+import type { Action } from '../../src/shared/types';
 import { decode, encode, load, migrate, NewerSave } from '../../src/game/save';
 import type { Campaign } from '../../src/game/types';
 import { viewFor } from '../../src/game/view';
@@ -68,8 +71,22 @@ describe('저장과 복구', () => {
   });
   it('두 번째 버전의 저장 견본도 그대로 이어지고, 되돌리기까지 남는다', async () => {
     const old = JSON.parse(readFileSync('tests/fixtures/save-v2.json', 'utf8')) as Campaign[];
-    for (const raw of old) { expect(load(raw)).toEqual(raw); expect(await decode(await encode(load(raw)))).toEqual(raw); }
+    for (const raw of old) { const now = { ...raw, v: SAVE_VERSION, solo: false }; expect(load(raw)).toEqual(now); expect(await decode(await encode(load(raw)))).toEqual(now); }
     const c = load(old[0]), wood = c.m!.undo!.stock.wood; act(c, 0, { t: 'undo' }); expect(c.m!.stock.wood).toBe(wood);
+  });
+  it('혼자 하는 연습은 두 역할을 번갈아 맡으며 규칙은 같다', () => {
+    const c = newCampaign(11, true); let hand: 0 | 1 = 0; const go = (a: Action) => { hand = actAlone(c, hand, a); };
+    act(c, 0, { t: 'start' }); go({ t: 'ready', on: true }); expect([c.phase, hand]).toEqual(['play', 0]);
+    expect(() => go({ t: 'fish' })).toThrow();
+    for (let r = 1; c.phase === 'play'; r++) { expect(c.m!.round).toBe(r); expect(viewFor(c, hand, link).play!.sky).toBeDefined(); go({ t: 'end', on: true }); expect(hand).toBe(1); expect(viewFor(c, hand, link).play!.sky).toBeUndefined(); go({ t: 'end', on: true }); expect(hand).toBe(0); }
+    go({ t: 'ready', on: true }); expect(c.phase).toBe('choice');
+    const [x, y] = monthOf(1)!.choice.options; go({ t: 'vote', id: x.id }); expect(hand).toBe(1); expect(viewFor(c, hand, link).choice!.mine).toBeNull();
+    go({ t: 'vote', id: y.id }); expect([hand, c.phase]).toEqual([0, 'choice']); go({ t: 'agree', id: y.id }); expect(c.phase).toBe('naming');
+    go({ t: 'name', name: '연습 자리' }); expect(c.phase).toBe('diary'); go({ t: 'ready', on: true }); expect([c.month, c.phase]).toEqual([2, 'intro']); expect(load(structuredClone(c))).toEqual(c);
+  });
+  it('세 번째 버전의 저장 견본도 그대로 이어진다', async () => {
+    const old = JSON.parse(readFileSync('tests/fixtures/save-v3.json', 'utf8')) as Campaign[]; expect(old.map((c) => c.solo)).toEqual([true, false]);
+    for (const raw of old) { expect(load(raw)).toEqual(raw); expect(await decode(await encode(load(raw)))).toEqual(raw); }
   });
   it('버전을 차례로 올리고, 더 새 저장은 건드리지 않는다', () => {
     const steps = { 1: (s: any) => ({ ...s, a: 1 }), 2: (s: any) => ({ ...s, b: s.a + 1 }) };

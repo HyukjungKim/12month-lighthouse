@@ -80,7 +80,7 @@ export interface ChoiceView {
 /** from: 주민 id, 'choice'(지난 선택), 'relief'(힘들었던 달 뒤의 도움) */
 export interface Gift { from: string; name: string; get: Partial<Stock> }
 export interface GameView {
-  code: string; seat: 0 | 1; seq: number; online: Pair<boolean>; joined: Pair<boolean>; rejoin: boolean;
+  code: string; /** 혼자 하는 연습 섬. seat는 지금 맡은 역할 */ solo: boolean; seat: 0 | 1; seq: number; online: Pair<boolean>; joined: Pair<boolean>; rejoin: boolean;
   names: Pair<string>; phase: Phase; month: number; title: string; season: string;
   rule: { title: string; text: string } | null;
   ready: Pair<boolean>; island: Island; before: Island;

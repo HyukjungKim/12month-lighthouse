@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bot": "vite-node tools/bot-report.ts",
-    "test:e2e": "node tests/e2e/january.mjs && node tests/e2e/comfort.mjs"
+    "test:e2e": "node tests/e2e/january.mjs && node tests/e2e/comfort.mjs && node tests/e2e/solo.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261229.1",

@@ -13,6 +13,7 @@ npm test           # 규칙, 500번 이어 하기, 저장과 복구, 비밀 정�
 npm run bot        # 월별 성공률 보고
 npm run test:e2e   # 브라우저 창 2개로 1월 끝까지 (Playwright 1.63 필요)
 node tests/e2e/comfort.mjs  # 뒤로 가기, 연타, 되돌리기, 작은 화면
+node tests/e2e/solo.mjs     # 혼자 하는 연습 섬으로 1월 끝까지
 node tools/cover.mjs         # 섬 그림을 바꾼 뒤 첫 화면 그림 다시 굽기
 node tools/sounds.mjs <폴더>  # 위키미디어 공용의 원본을 받아 소리 다시 만들기 (ffmpeg 필요)
 ```
@@ -35,6 +36,10 @@ node tools/sounds.mjs <폴더>  # 위키미디어 공용의 원본을 받아 소
 | `story/` | 이야기와 달마다의 수치. 서버에만 있고 지금 장면만 폰으로 보냅니다 |
 
 방/접속 코드는 `paint-what-you-say`와 `landing-airport`에서 복사해 고쳤습니다.
+
+## 혼자 연습하기
+
+첫 화면의 "혼자 연습하기"는 한 사람이 두 역할을 번갈아 맡는 섬을 만듭니다. 규칙과 이야기는 둘이 할 때와 같고, 상대를 기다리는 일만 `src/game/solo.ts`가 대신합니다. 이어하기 기록은 둘이 하는 섬과 따로 둡니다.
 
 ## 소리
 

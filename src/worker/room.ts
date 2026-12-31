@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { act, newCampaign, Refusal, SAVE_VERSION, wake } from '../game/engine';
+import { actAlone } from '../game/solo';
 import { encode, migrate, NewerSave } from '../game/save';
 import type { Campaign } from '../game/types';
 import { viewFor } from '../game/view';
@@ -9,7 +10,7 @@ import type { Env } from './index';
 
 /** 한 자리에 자리표를 여러 개 둔다. 폰을 바꿔도 예전 폰의 자리를 빼앗지 않는다. */
 interface Seat { tokens: string[] }
-interface Saved { code: string; seats: [Seat, Seat]; c: Campaign; touchedAt: number }
+interface Saved { code: string; seats: [Seat, Seat]; c: Campaign; touchedAt: number; /** 연습 섬에서 지금 맡은 역할 */ hand?: 0 | 1 }
 /** 소켓마다 붙여 두는 정보. 객체가 잠들었다 깨어나도 남는다. */
 interface Tag { token: string | null; waiting: boolean; since: number }
 const seed = () => crypto.getRandomValues(new Int32Array(1))[0];
@@ -42,11 +43,12 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 비어 있는 번호면 방을 만든다. 새 방은 첫 자리표를, 불러온 방은 빈 글자를 돌려준다. */
-  async create(code: string, campaign: Campaign | null): Promise<string | null> {
+  async create(code: string, campaign: Campaign | null, solo = false): Promise<string | null> {
     if (this.saved || this.newer) return null;
-    this.saved = { code, seats: [{ tokens: [] }, { tokens: [] }], c: campaign ?? newCampaign(seed()), touchedAt: Date.now() };
+    this.saved = { code, seats: [{ tokens: [] }, { tokens: [] }], c: campaign ?? newCampaign(seed(), solo), touchedAt: Date.now() };
     wake(this.saved.c);
-    const token = campaign ? '' : this.addToken(0);
+    if (solo) act(this.saved.c, 0, { t: 'start' });
+    const token = campaign && !campaign.solo ? '' : this.addToken(0);
     await this.save();
     return token;
   }
@@ -70,14 +72,23 @@ export class Room extends DurableObject<Env> {
     this.tag(ws, { ...this.tagOf(ws), since: Date.now() });
     if (message.t === 'admit') return this.admit((1 - seat) as 0 | 1, message.ok === true);
     if (message.t === 'backup') return this.send(ws, { t: 'backup', code: await encode(this.saved.c) });
+    if (message.t === 'hand') {
+      if (!this.saved.c.solo || (message.seat !== 0 && message.seat !== 1)) return;
+      this.saved.hand = message.seat;
+      await this.save();
+      return this.tell();
+    }
     if (message.t !== 'act' || !message.action || typeof message.action !== 'object') return;
     // 두 번 눌렀거나 늦게 도착한 행동에는 지금 상태만 다시 알려 준다.
-    if (message.seq !== this.saved.c.seq[seat]) return this.tell(ws);
+    // 역할을 바꾸는 사이에 누른 행동은 다른 역할이 하지 않는다. (seat가 없으면 예전 화면)
+    if (message.seq !== this.saved.c.seq[seat] || (message.seat !== undefined && message.seat !== seat)) return this.tell(ws);
     try {
       const next = structuredClone(this.saved.c);
-      this.apply(next, seat, message.action);
+      let hand = this.saved.hand;
+      if (next.solo) hand = actAlone(next, seat, message.action);
+      else this.apply(next, seat, message.action);
       next.seq[message.action.t === 'swap' ? 1 - seat : seat]++;
-      this.saved.c = next;
+      this.saved.c = next; this.saved.hand = hand;
       this.saved.touchedAt = Date.now();
       await this.save();
       this.tell();
@@ -130,6 +141,8 @@ export class Room extends DurableObject<Env> {
     if (this.seatOf(ws) !== null || this.tagOf(ws).waiting) return;
     const known = typeof token === 'string' ? seats.findIndex((s) => s.tokens.includes(token)) : -1;
     if (known >= 0) return this.sit(ws, token!);
+    // 연습 섬은 자리가 하나다. 비어 있을 때 번호를 아는 사람이 이어 한다.
+    if (c.solo) return this.presence().some(Boolean) ? this.refuse(ws, 'solo') : this.sit(ws, this.addToken(0));
     const online = this.presence(), empty = seats.findIndex((s) => !s.tokens.length) as 0 | 1 | -1;
     const both = seats.every((s) => !s.tokens.length);
     if (empty >= 0 && !both) return this.sit(ws, this.addToken(empty as 0 | 1));
@@ -156,7 +169,7 @@ export class Room extends DurableObject<Env> {
     }
     this.tag(ws, { token, waiting: false, since: Date.now() });
     this.saved!.touchedAt = Date.now();
-    this.send(ws, { t: 'joined', token });
+    this.send(ws, { t: 'joined', token, solo: this.saved!.c.solo });
     await this.save();
     this.tell();
     await this.watch();
@@ -178,6 +191,7 @@ export class Room extends DurableObject<Env> {
   private seatOf(ws: WebSocket): 0 | 1 | null {
     const { token } = this.tagOf(ws);
     const i = token && this.saved ? this.saved.seats.findIndex((s) => s.tokens.includes(token)) : -1;
+    if (i >= 0 && this.saved!.c.solo) return this.saved!.hand ?? 0;
     return i < 0 ? null : (i as 0 | 1);
   }
   private presence(): [boolean, boolean] {
@@ -195,7 +209,7 @@ export class Room extends DurableObject<Env> {
   private tell(only?: WebSocket): void {
     if (!this.saved) return;
     this.shown = this.stamp();
-    const link = { code: this.saved.code, online: this.presence(), joined: this.saved.seats.map((s) => s.tokens.length > 0) as [boolean, boolean], rejoin: this.rejoin() };
+    const link = { code: this.saved.code, online: this.saved.c.solo ? ([true, true] as [boolean, boolean]) : this.presence(), joined: this.saved.seats.map((s) => s.tokens.length > 0) as [boolean, boolean], rejoin: this.rejoin() };
     for (const ws of only ? [only] : this.sockets()) {
       const seat = this.seatOf(ws);
       if (seat !== null) this.send(ws, { t: 'view', view: viewFor(this.saved.c, seat, link) });

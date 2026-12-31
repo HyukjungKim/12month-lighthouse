@@ -13,6 +13,8 @@ type Step = (raw: Raw) => Raw;
 export const STEPS: Record<number, Step> = {
   // 되돌리기와 놓친 부탁 알림이 생겼다
   1: (s) => ({ ...s, m: s.m && { ...s.m, undo: null, last: s.m.last && { ...s.m.last, missed: null } } }),
+  // 혼자 하는 연습 섬이 생겼다
+  2: (s) => ({ ...s, solo: false }),
 };
 
 export function migrate(raw: Raw, steps = STEPS, target = SAVE_VERSION): Raw {
@@ -45,7 +47,7 @@ const standing = (b: Raw) => { building(b.id); num(b.month, 1, 12); bool(b.broke
 
 /** 밖에서 들어온 저장을 믿지 않고 모두 확인한다. */
 export function check(c: Raw): Campaign {
-  num(c.rng, -(2 ** 31), 2 ** 31); num(c.month, 1, 13); must(PHASES.includes(c.phase));
+  bool(c.solo); num(c.rng, -(2 ** 31), 2 ** 31); num(c.month, 1, 13); must(PHASES.includes(c.phase));
   pair(c.names, (n) => str(n, 16)); pair(c.seq, (n) => num(n, 0, 1e9)); pair(c.ready, bool);
   list(c.buildings, 30, standing);
   record(c.bonds, -9, 9); record(c.props, 0, 1); maybe(c.result, result);

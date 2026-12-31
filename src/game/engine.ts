@@ -3,7 +3,7 @@ import { ACTIONS, CAP, HOPE, HOPE_MAX, RES, ROUNDS, type Action, type Gift, type
 import { BUILDINGS } from './buildings';
 import type { Campaign, MonthState, RequestDef } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const KEEPER = 0;
 export const SAILOR = 1;
 export const RES_NAME: Record<Res, string> = { wood: '나무', stone: '돌', fish: '물고기', oil: '등유' };
@@ -32,9 +32,9 @@ function shuffle<T>(c: Campaign, list: T[]): T[] {
   return a;
 }
 
-export function newCampaign(seed: number): Campaign {
+export function newCampaign(seed: number, solo = false): Campaign {
   return {
-    v: SAVE_VERSION, rng: seed | 0, month: 1, phase: 'lobby', names: ['섬지기', '뱃사람'], seq: [0, 0], ready: [false, false],
+    v: SAVE_VERSION, solo, rng: seed | 0, month: 1, phase: 'lobby', names: ['섬지기', '뱃사람'], seq: [0, 0], ready: [false, false],
     buildings: [], bonds: {}, places: [], props: {}, choices: [], diaries: [], m: null, result: null,
     votes: [null, null], agree: [null, null], proposal: null,
   };

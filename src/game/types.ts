@@ -14,7 +14,7 @@ export interface MonthState {
 }
 export interface Undo { seat: 0 | 1; stock: Stock; given: number[]; left: number; lit: boolean; litCount: number; built: string[]; mended: string[]; buildings: Building[]; lines: number }
 export interface Campaign {
-  v: number; rng: number; month: number; phase: Phase; names: Pair<string>; seq: Pair<number>; ready: Pair<boolean>;
+  v: number; /** 혼자 두 역할을 맡는 연습 섬 */ solo: boolean; rng: number; month: number; phase: Phase; names: Pair<string>; seq: Pair<number>; ready: Pair<boolean>;
   buildings: Building[]; bonds: Record<string, number>; places: Place[]; props: Record<string, number>;
   choices: { month: number; id: string; votes: Pair<string> }[];
   diaries: Diary[]; m: MonthState | null; result: Result | null;

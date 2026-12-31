@@ -14,15 +14,17 @@ const CURRENT = 'lighthouse-12:room';
 
 interface Store {
   last: string | null;
+  /** 혼자 하는 연습 섬. 둘이 하는 섬의 이어하기를 덮지 않게 따로 둔다 */
+  solo: string | null;
   tokens: Record<string, string[]>;
 }
 
 function load(): Store {
   try {
     const store = JSON.parse(localStorage.getItem(STORE) ?? '') as Store;
-    return { last: store.last ?? null, tokens: store.tokens ?? {} };
+    return { last: store.last ?? null, solo: store.solo ?? null, tokens: store.tokens ?? {} };
   } catch {
-    return { last: null, tokens: {} };
+    return { last: null, solo: null, tokens: {} };
   }
 }
 
@@ -44,25 +46,30 @@ function read(area: () => Storage, key: string): string | null {
 }
 
 /** 이 방의 자리 토큰을 기억한다. 최근 방 10개까지만 남긴다. */
-export function remember(code: string, token: string): void {
+export function remember(code: string, token: string, solo: boolean): void {
   const store = load();
   const known = store.tokens[code] ?? [];
   const tokens = known.includes(token) ? known : [token, ...known].slice(0, 2);
-  const recent = Object.entries(store.tokens).filter(([c]) => c !== code).slice(-9);
-  put(() => localStorage, STORE, JSON.stringify({ ...store, last: code, tokens: { ...Object.fromEntries(recent), [code]: tokens } }));
+  // 새 연습을 시작하면 지난 연습은 잊는다. 둘이 하는 최근 섬의 자리는 밀려나지 않는다.
+  const others = Object.entries(store.tokens).filter(([c]) => c !== code && !(solo && c === store.solo));
+  const recent = [...others.filter(([c]) => c !== store.last).slice(-8), ...others.filter(([c]) => c === store.last)];
+  put(() => localStorage, STORE, JSON.stringify({ ...store, ...(solo ? { solo: code } : { last: code }), tokens: { ...Object.fromEntries(recent), [code]: tokens } }));
   put(() => sessionStorage, CURRENT, code);
   put(() => sessionStorage, `${CURRENT}:${code}`, token);
 }
 
 export const currentRoom = () => read(() => sessionStorage, CURRENT);
 export const lastRoom = () => load().last;
+export const soloRoom = () => load().solo;
 
 export function forgetCurrent(): void {
   put(() => sessionStorage, CURRENT, null);
 }
 
-export function forgetLast(): void {
-  put(() => localStorage, STORE, JSON.stringify({ ...load(), last: null }));
+/** 없어진 방의 이어하기 단추를 치운다 */
+export function forget(code: string): void {
+  const store = load();
+  put(() => localStorage, STORE, JSON.stringify({ ...store, last: store.last === code ? null : store.last, solo: store.solo === code ? null : store.solo }));
 }
 
 /** 같은 브라우저의 다른 창이 쓰고 있는 토큰은 건너뛴다. 그래야 창 2개로도 둘이 앉을 수 있다. */
@@ -124,7 +131,7 @@ export function connect(code: string, onMessage: (m: ServerMessage) => void, onS
       const message = JSON.parse(data) as ServerMessage;
       if (message.t === 'joined') {
         attempts = 1;
-        remember(code, message.token);
+        remember(code, message.token, message.solo);
         hold(message.token);
         onState('open');
       }
