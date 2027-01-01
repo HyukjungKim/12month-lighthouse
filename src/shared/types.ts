@@ -37,7 +37,7 @@ export interface Island {
   folk: string[];
 }
 
-export interface Page { text: string; /** 배경 */ bg: string; /** 등장인물 */ cast: string[] }
+export interface Page { text: string; /** 배경 */ bg: string; /** 등장인물 */ cast: string[]; /** 이 장을 펼칠 때 나는 소리 */ sound?: string }
 export interface Diary { month: number; title: string; result: Result; lines: string[]; facts: string[]; island: Island }
 
 export interface RoundResult {

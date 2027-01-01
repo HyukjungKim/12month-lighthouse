@@ -16,10 +16,11 @@ import { portrait } from './art/people';
 import { esc, morph } from './dom';
 import { guide } from './guide';
 import { connect, currentRoom, forgetCurrent, forget, lastRoom, soloRoom, remember, type Link, type LinkState } from './net';
-import { ambience, isMuted, setMuted, sfx, type SoundName } from './sound';
+import * as sound from './sound';
+import { ambience, isMuted, isQuiet, music, setMuted, setQuiet, sfx, type SoundName } from './sound';
 import { setWeather } from './weather';
 
-const CREDITS = credits as { use: string; title: string; by: string; license: string; licenseUrl: string; page: string }[];
+const CREDITS = credits as { group: string; use: string; title: string; by: string; license: string; licenseUrl: string; page: string }[];
 const app = document.querySelector<HTMLElement>('#app')!, toastBox = document.querySelector<HTMLElement>('#toast')!;
 const NAME: Record<Res, string> = { wood: '나무', stone: '돌', fish: '물고기', oil: '등유' };
 const RES: Res[] = ['wood', 'stone', 'fish', 'oil'];
@@ -38,10 +39,11 @@ const fx = { n: 0, delta: {} as Partial<Record<Res, number>>, spot: '', hope: 0 
 let sent: number | null = null, queue: { round: number; action: Action }[] = [];
 let link: Link | null = null, state: LinkState = 'connecting', view: GameView | null = null, room = '';
 /** 이 폰에만 있는 화면 상태 */
-const ui = { sheet: '', page: 0, flash: 0, scene: '', trade: [] as Res[], seen: readSeen(), busy: false, notice: '', pick: null as [string, string] | null, waiting: false, backup: '', album: 0, peek: null as string | null };
+const ui = { sheet: '', page: 0, flash: 0, scene: '', turned: '', trade: [] as Res[], seen: readSeen(), busy: false, notice: '', pick: null as [string, string] | null, waiting: false, backup: '', album: 0, peek: null as string | null };
 
 let toastTimer = 0;
-function toast(text: string): void {
+function toast(text: string, bad = true): void {
+  sfx(bad ? 'nope' : 'put', 0.5);
   toastBox.textContent = text; toastBox.classList.add('on');
   clearTimeout(toastTimer); toastTimer = window.setTimeout(() => toastBox.classList.remove('on'), 3200);
 }
@@ -172,8 +174,8 @@ function sheet(v: GameView | null): string {
   if (name === 'guide') return guide(v, +(arg ?? 0));
   if (!v) return '';
   if (v.rejoin) return wrap(`<h2>누가 들어오려고 해요</h2><p>${esc(v.names[1 - v.seat])}의 새 폰이 맞나요? 들어오게 하면 그 자리에 앉아요.</p>${btn('admit:1', '맞아요, 들어오게 하기', 'main')}${btn('admit:0', '아니에요', 'text')}`, false);
-  if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 ${v.solo ? '연습 섬' : '섬'}</h2><div class="menu">${btn('sheet:guide', '게임 방법')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${v.solo ? '' : btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div>${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기')}${btn('sheet:credits', '소리를 만든 사람들', 'text')}`);
-  if (name === 'credits') return wrap(`<h2>소리를 만든 사람들</h2><p>위키미디어 공용에 공개된 녹음을 짧게 자르고 크기를 맞추어 썼어요.</p><ul class="credits">${CREDITS.map((c) => `<li><b>${esc(c.use)}</b><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a><small>${esc(c.by)} · ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)}</small></li>`).join('')}</ul>`);
+  if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 ${v.solo ? '연습 섬' : '섬'}</h2><div class="menu">${btn('sheet:guide', '게임 방법')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${v.solo ? '' : btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div><div class="menu">${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기')}${btn('quiet', isQuiet() ? '음악 켜기' : '음악 끄기', '', isMuted())}</div>${btn('sheet:credits', '소리를 만든 사람들', 'text')}`);
+  if (name === 'credits') return wrap(`<h2>소리를 만든 사람들</h2><p>위키미디어 공용에 공개된 녹음을 자르고 크기를 맞추어 썼어요. 음악은 원본과 같은 조건(CC BY-SA)으로 누구나 다시 쓸 수 있어요.</p>${[...new Set(CREDITS.map((c) => c.group))].map((g) => `<h3>${esc(g)}</h3><ul class="credits">${CREDITS.filter((c) => c.group === g).map((c) => `<li><b>${esc(c.use)}</b><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a><small>${esc(c.by)} · ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)}</small></li>`).join('')}</ul>`).join('')}`);
   if (name === 'folk') return wrap(`<h2>섬의 이웃들</h2>${v.bonds.map((b) => `<div class="folk">${portrait(b.id)}<b>${esc(b.name)}</b><span>${b.level < 0 ? '조금 서운해해요' : b.level === 0 ? '아직 서먹해요' : b.level === 1 ? '인사를 나눠요' : b.level < 4 ? '자주 찾아와요' : '식구 같아요'}</span></div>`).join('')}`);
   if (name === 'album') { const i = Math.min(ui.album, v.diaries.length - 1), d = v.diaries[i]; return d ? wrap(`<div class="tabs">${v.diaries.map((x, k) => `<button data-act="album:${k}" class="${k === i ? 'on' : ''}">${x.month}월</button>`).join('')}</div>${sheetOf(d)}${btn(`save:${d.month}`, '이미지로 저장', '', ui.busy)}${compare(v.diaries[i - 1]?.island ?? FIRST, d.island, i === 0)}`) : ''; }
   if (name === 'backup') return wrap(`<h2>복구 코드</h2><p>지금까지의 진행이 모두 담긴 글자예요. 방이 없어져도 이 코드로 이어 할 수 있어요. 진행한 뒤에는 새로 받아 주세요.</p><textarea id="backup" readonly rows="5" aria-label="복구 코드">${esc(ui.backup)}</textarea>${btn('copy', '코드 복사', 'main', !ui.backup)}${btn('file', '파일로 저장', '', !ui.backup)}`);
@@ -204,6 +206,20 @@ function screen(): string {
   return body + menu + lost;
 }
 let drawing = 0;
+/** 지금 읽고 있는 이야기 장 */
+function pageNow(): Page | undefined {
+  const pages = ui.sheet === 'event' ? view?.play?.event?.pages : view?.phase === 'intro' || view?.phase === 'outcome' ? view.pages : undefined;
+  return pages?.[Math.min(ui.page, pages.length - 1)];
+}
+/** 장면에 맞는 곡. 놀이 중에는 작게, 폭풍 때는 거의 들리지 않게 */
+function song(): void {
+  const v = view, month = String(v?.month ?? 0).padStart(2, '0');
+  if (!v || v.phase === 'lobby' || v.phase === 'waiting') return music('06', 0.5);
+  if (v.phase === 'intro') return music(month, 0.45);
+  if (v.phase === 'play') return music(month, show ? 0.05 : 0.26);
+  if (v.phase === 'diary') return music('night', 0.5);
+  music('', 0);
+}
 function render(): void {
   morph(app, `<div class="screen" data-key="${room ? (view?.phase ?? 'join') : 'home'}">${screen()}</div><div class="over-all">${show ? storm(show) : ''}${sheet(view)}</div>`);
   document.body.classList.toggle('locked', !!app.querySelector('.sheet'));
@@ -217,7 +233,12 @@ function render(): void {
   syncHistory();
   const sky = show ? 'storm' : (view?.play?.last?.weather ?? (view && view.month < 3 ? 'snow' : 'clear'));
   if (view?.play || show) setWeather(sky);
-  ambience(!room || !view ? 'sea' : show || view.play ? sky : 'sea', view?.month ?? 1);
+  const scene = show ? undefined : pageNow();
+  ambience(!room || !view ? 'sea' : show || view.play ? sky : 'sea', view?.month ?? 1, scene?.bg);
+  // 이야기 장을 펼칠 때 그 장의 소리를 한 번 낸다
+  const turned = scene ? `${room}:${ui.scene}:${ui.page}` : '';
+  if (turned !== ui.turned) { ui.turned = turned; if (scene?.sound) window.setTimeout(() => { if (ui.turned === turned) sfx(scene.sound as SoundName, 0.6); }, 700); }
+  song();
   // 다음 장 그림을 미리 그려 둔다
   clearTimeout(drawing);
   const ahead = view?.play?.event?.pages ?? view?.pages ?? [];
@@ -271,9 +292,14 @@ function react(old: GameView | null, v: GameView): void {
       p.goals.forEach((g, i) => { if (g.have >= g.n && (q.goals[i]?.have ?? 0) < g.n) sfx('chime', 0.7); });
     }
   }
+  // 상대가 들어왔을 때, 몰래 고른 마음이 드러날 때
+  if (!v.solo && v.online[1 - v.seat] && !old.online[1 - v.seat]) sfx('hello', 0.6);
+  if (v.choice?.votes && old.choice && !old.choice.votes) sfx('reveal', 0.8);
   if (old.phase !== v.phase) {
+    if (v.phase === 'play' || (v.phase === 'intro' && old.phase === 'lobby')) sfx('start', 0.8);
     if (v.phase === 'outcome' && !show) outcomeSound(v);
-    if (v.phase === 'diary' || v.phase === 'intro') sfx('page', 0.7);
+    if (v.phase === 'diary') sfx('pen', 0.7);
+    if (v.phase === 'intro' && old.phase !== 'lobby') sfx('page', 0.7);
     if (v.phase === 'naming') sfx('chime', 0.5);
   }
 }
@@ -312,7 +338,7 @@ function flush(): void {
   if (p && me !== undefined && p.round === next.round && p.left[me] && !p.ended[me]) send(next.action); else queue = [];
 }
 async function open(path: string, body?: string): Promise<void> {
-  ui.busy = true; render();
+  ui.busy = true; sfx('start', 0.8); render();
   try {
     const r = await fetch(path, { method: 'POST', body }), data = (await r.json()) as { code?: string; token?: string; error?: string };
     if (!data.code) throw new Error(data.error ?? '방을 만들지 못했어요');
@@ -334,10 +360,18 @@ async function saveDiary(month: number): Promise<void> {
   ui.busy = false; render();
 }
 async function copy(text: string, done: string): Promise<void> {
-  try { await navigator.clipboard.writeText(text); toast(done); } catch { app.querySelector<HTMLTextAreaElement>('#backup')?.select(); toast('길게 눌러 직접 복사해 주세요'); }
+  try { await navigator.clipboard.writeText(text); toast(done, false); } catch { app.querySelector<HTMLTextAreaElement>('#backup')?.select(); toast('길게 눌러 직접 복사해 주세요'); }
 }
 
+// 따로 정한 소리가 없는 단추는 가볍게 똑 소리를 낸다
 app.addEventListener('click', (e) => {
+  const el = (e.target as Element).closest<HTMLButtonElement>('button,a,label,[data-act]'), before = sound.asked;
+  if (!el || el.disabled || el.dataset.act === '') return;
+  const [k, a] = (el.dataset.act ?? '').split(':');
+  press(e);
+  if (sound.asked === before) sfx(k === 'sheet' || k === 'peek' ? 'open' : k === 'close' ? 'shut' : k === 'leave' ? 'leave' : (k === 'resume' || k === 'again' || (k === 'do' && a === 'start')) ? 'start' : 'tap', 0.55);
+});
+function press(e: MouseEvent): void {
   const el = (e.target as Element).closest<HTMLElement>('[data-act]');
   if (!el || (el as HTMLButtonElement).disabled) return;
   const [k, a, b, c] = el.dataset.act!.split(':');
@@ -372,6 +406,7 @@ app.addEventListener('click', (e) => {
   }
   if (k === 'skip') return endShow();
   if (k === 'mute') setMuted(!isMuted());
+  if (k === 'quiet') setQuiet(!isQuiet());
   if (k === 'page') { ui.page += +a; sfx('page', 0.6); }
   if (k === 'guide') { ui.sheet = `guide:${a}`; sfx('page', 0.6); app.querySelector('.sheet')?.scrollTo(0, 0); }
   if (k === 'album') ui.album = +a;
@@ -381,7 +416,7 @@ app.addEventListener('click', (e) => {
   if (k === 'sheet') { ui.sheet = el.dataset.act!.slice(6); ui.trade = []; if (a === 'album') ui.album = 99; if (a === 'backup') { ui.backup = ''; link?.send({ t: 'backup' }); } }
   if (k === 'close') close();
   render();
-});
+}
 function close(): void {
   if (ui.sheet === 'event') markSeen(`${room}:${view!.play!.event!.key}`);
   const was = ui.sheet; ui.sheet = '';

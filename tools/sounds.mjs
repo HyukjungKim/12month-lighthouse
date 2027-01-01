@@ -1,11 +1,12 @@
 // 위키미디어 공용의 녹음을 받아 자르고 다듬어 src/client/sound에 넣고 출처(credits.json)를 적는다.
 // 쓰는 법: node tools/sounds.mjs <원본을 둘 폴더>   (ffmpeg 필요, 이미 받은 원본은 다시 받지 않는다)
-// 퍼블릭 도메인이나 CC0만 쓴다. 다른 라이선스를 더할 때는 출처 화면의 문구로 조건을 지킬 수 있는지 먼저 확인할 것.
+// 소리는 퍼블릭 도메인이나 CC0만 쓴다. 음악은 CC BY-SA라서 만든 사람과 조건을 출처 화면에 밝히고, 다듬은 곡도 같은 조건으로 나눈다.
+// 다른 라이선스를 더할 때는 출처 화면의 문구로 조건을 지킬 수 있는지 먼저 확인할 것.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 
-const PD = ['퍼블릭 도메인', ''], CC0 = ['CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/deed.ko'];
+const PD = ['퍼블릭 도메인', ''], CC0 = ['CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/deed.ko'], BYSA = ['CC BY-SA 2.0 DE', 'https://creativecommons.org/licenses/by-sa/2.0/de/deed.en'];
 // 이름, 쓰는 곳, 원본, 만든 사람, 라이선스, 시작(초), 길이(초), 높낮이(1보다 작으면 낮고 느리게), 고르게 다듬기, 크기(dB: 효과음은 가장 큰 0.1초, 배경은 전체 평균. 폰 스피커에서 들리는 250Hz 위만 잰다)
 const S = [
   ['axe', '나무 하기', 'Hitting wooden pole.ogg', 'stephan', PD, 1.18, 1.0, 0.72, 'lowpass=6000', -15],

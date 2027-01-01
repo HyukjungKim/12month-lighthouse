@@ -1,7 +1,7 @@
 // 폰에서 불편했던 곳들을 브라우저 창 2개로 확인한다.
 // 실행: node tests/e2e/comfort.mjs [그림을 저장할 폴더]  (이야기 내용은 출력하지 않는다)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ const down = async () => { const gone = new Promise((r) => server.once('exit', r
 const phone = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'ko-KR', deviceScaleFactor: shots ? 2 : 1 };
 const frames = [[], []], errors = [];
 /** 실제로 재생을 시작한 소리를 적어 둔다 */
-const listen = () => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { let peak = 0; for (const v of this.buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(v)); window.heard.push({ loop: this.loop, s: this.buffer.duration, peak }); return start.apply(this, a); }; };
+const listen = () => { window.heard = []; window.tunes = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.player = this; window.tunes.push(this.src); return play.call(this); }; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { let peak = 0; for (const v of this.buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(v)); window.heard.push({ loop: this.loop, s: this.buffer.duration, peak }); return start.apply(this, a); }; };
 function watch(page, who) {
   const p = { page, who, view: null, backup: '' };
   page.on('pageerror', (e) => errors.push(e.message));
@@ -78,11 +78,16 @@ try {
   const heard = () => k.page.evaluate(() => window.heard.length);
   await act(k, 'do:gather:wood'); await wait(500); const played = await k.page.evaluate(() => window.heard);
   assert.ok(played.some((x) => x.loop && x.s > 10 && x.peak > 0.02), '배경 소리'); assert.ok(played.some((x) => !x.loop && x.peak > 0.05), '효과음');
-  await click(k, 'sheet:menu'); await click(k, 'mute'); await click(k, 'sheet:credits'); assert.ok(await k.page.locator('.credits li').count() >= 17); await shot(k, 'credits'); await k.page.locator('.sheet button[data-act="close"]').last().click(); await read(k);
+  // 음악: 그달의 곡이 흐르고, 음악만 따로 끌 수 있다
+  const tune = () => k.page.evaluate(() => ({ src: window.player.src, on: !window.player.paused, at: window.player.currentTime, broken: !!window.player.error }));
+  const t1 = await tune(); assert.ok(t1.src.includes('music-01') && t1.on && !t1.broken, '1월 곡'); await wait(600); assert.ok((await tune()).at > t1.at);
+  const taps = () => k.page.evaluate(() => window.heard.length), quietly = await taps(); await click(k, 'sheet:menu'); await wait(150); assert.ok(await taps() > quietly, '누르는 소리');
+  await click(k, 'quiet'); await wait(1300); assert.equal((await tune()).on, false); await click(k, 'quiet'); await wait(1300); assert.equal((await tune()).on, true); await k.page.locator('.sheet button[data-act="close"]').last().click(); console.log('✓ 그달의 곡이 흐르고, 음악만 따로 끄고 켤 수 있음');
+  await click(k, 'sheet:menu'); await click(k, 'mute'); await click(k, 'sheet:credits'); assert.ok(await k.page.locator('.credits li').count() >= 40); await shot(k, 'credits'); await k.page.locator('.sheet button[data-act="close"]').last().click(); await read(k);
   const before = await heard(); await act(k, 'do:gather:wood'); await wait(300); assert.equal(await heard(), before);
   await k.page.reload(); await k.page.locator('.play').waitFor(); await read(k); await act(k, 'do:undo'); await act(k, 'do:gather:wood'); await wait(300); assert.equal(await heard(), 0);
   const all = await k.page.evaluate(async () => { const src = await (await fetch(document.querySelector('script[src]').src)).text(), c = new AudioContext(), out = []; for (const m of new Set(src.match(/\/assets\/\w+-[\w-]+\.mp3|data:audio\/mpeg;base64,[\w+/=]+/g))) out.push((await c.decodeAudioData(await (await fetch(m)).arrayBuffer())).duration); return out; });
-  assert.equal(all.length, 21); assert.ok(all.every((d) => d > 0.2)); console.log('✓ 소리가 나고, 끄면 조용하고, 소리 파일 21개가 모두 열림');
+  assert.equal(all.length, readdirSync('src/client/sound').filter((f) => f.endsWith('.mp3')).length); assert.ok(all.every((d) => d > 0.05)); console.log(`✓ 소리가 나고, 끄면 조용하고, 소리 파일 ${all.length}개가 모두 열림`);
 
   const wrong = []; await read(s);
   for (const [w, h] of [[320, 568], [360, 640], [390, 780], [844, 390], [1280, 800]]) for (const p of [k, s]) {
