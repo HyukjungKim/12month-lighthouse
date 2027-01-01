@@ -175,7 +175,7 @@ function sheet(v: GameView | null): string {
   if (!v) return '';
   if (v.rejoin) return wrap(`<h2>누가 들어오려고 해요</h2><p>${esc(v.names[1 - v.seat])}의 새 폰이 맞나요? 들어오게 하면 그 자리에 앉아요.</p>${btn('admit:1', '맞아요, 들어오게 하기', 'main')}${btn('admit:0', '아니에요', 'text')}`, false);
   if (name === 'menu') return wrap(`<h2>${esc(v.code)}번 ${v.solo ? '연습 섬' : '섬'}</h2><div class="menu">${btn('sheet:guide', '게임 방법')}${btn('sheet:folk', '섬의 이웃들')}${btn('sheet:album', '지난 일기', '', !v.diaries.length)}${btn('sheet:backup', '복구 코드')}${v.solo ? '' : btn('share', '방 번호 보내기')}${btn('leave', '처음 화면으로')}</div><div class="menu">${btn('mute', isMuted() ? '소리 켜기' : '소리 끄기')}${btn('quiet', isQuiet() ? '음악 켜기' : '음악 끄기', '', isMuted())}</div>${btn('sheet:credits', '소리를 만든 사람들', 'text')}`);
-  if (name === 'credits') return wrap(`<h2>소리를 만든 사람들</h2><p>위키미디어 공용에 공개된 녹음을 자르고 크기를 맞추어 썼어요. 음악은 원본과 같은 조건(CC BY-SA)으로 누구나 다시 쓸 수 있어요.</p>${[...new Set(CREDITS.map((c) => c.group))].map((g) => `<h3>${esc(g)}</h3><ul class="credits">${CREDITS.filter((c) => c.group === g).map((c) => `<li><b>${esc(c.use)}</b><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a><small>${esc(c.by)} · ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)}</small></li>`).join('')}</ul>`).join('')}`);
+  if (name === 'credits') return wrap(`<h2>소리를 만든 사람들</h2><p>소리는 위키미디어 공용에서, 음악은 PeriTune에서 가져와 자르고 크기를 맞추어 썼어요.</p>${[...new Set(CREDITS.map((c) => c.group))].map((g) => `<h3>${esc(g)}</h3><ul class="credits">${CREDITS.filter((c) => c.group === g).map((c) => `<li><b>${esc(c.use)}</b><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a><small>${esc(c.by)} · ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)}</small></li>`).join('')}</ul>`).join('')}`);
   if (name === 'folk') return wrap(`<h2>섬의 이웃들</h2>${v.bonds.map((b) => `<div class="folk">${portrait(b.id)}<b>${esc(b.name)}</b><span>${b.level < 0 ? '조금 서운해해요' : b.level === 0 ? '아직 서먹해요' : b.level === 1 ? '인사를 나눠요' : b.level < 4 ? '자주 찾아와요' : '식구 같아요'}</span></div>`).join('')}`);
   if (name === 'album') { const i = Math.min(ui.album, v.diaries.length - 1), d = v.diaries[i]; return d ? wrap(`<div class="tabs">${v.diaries.map((x, k) => `<button data-act="album:${k}" class="${k === i ? 'on' : ''}">${x.month}월</button>`).join('')}</div>${sheetOf(d)}${btn(`save:${d.month}`, '이미지로 저장', '', ui.busy)}${compare(v.diaries[i - 1]?.island ?? FIRST, d.island, i === 0)}`) : ''; }
   if (name === 'backup') return wrap(`<h2>복구 코드</h2><p>지금까지의 진행이 모두 담긴 글자예요. 방이 없어져도 이 코드로 이어 할 수 있어요. 진행한 뒤에는 새로 받아 주세요.</p><textarea id="backup" readonly rows="5" aria-label="복구 코드">${esc(ui.backup)}</textarea>${btn('copy', '코드 복사', 'main', !ui.backup)}${btn('file', '파일로 저장', '', !ui.backup)}`);
@@ -214,7 +214,7 @@ function pageNow(): Page | undefined {
 /** 장면에 맞는 곡. 놀이 중에는 작게, 폭풍 때는 거의 들리지 않게 */
 function song(): void {
   const v = view, month = String(v?.month ?? 0).padStart(2, '0');
-  if (!v || v.phase === 'lobby' || v.phase === 'waiting') return music('06', 0.5);
+  if (!v || v.phase === 'lobby' || v.phase === 'waiting') return music('title', 0.5);
   if (v.phase === 'intro') return music(month, 0.45);
   if (v.phase === 'play') return music(month, show ? 0.05 : 0.26);
   if (v.phase === 'diary') return music('night', 0.5);

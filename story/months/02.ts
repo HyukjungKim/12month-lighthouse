@@ -36,7 +36,7 @@ export const february: MonthStory = {
   outcome: (c, r) => [
     r === 'success' ? page('dock', 'keeper sailor v2 v3', '밀려온 얼음이 돌둑 앞에서 멈추었습니다. 곰솔아재가 맨 윗돌을 툭툭 두드렸지요. "이만하면, 봄까지 버티겠군."', 'pick')
       : r === 'partial' ? page('ice', 'keeper sailor v2', '돌둑도 불빛도 다 이어 놓지는 못했습니다. 곰솔아재는 말없이 와서 돌 하나를 얹고 갔습니다. 다음 날에도 하나, 그다음 날에도.', 'pick')
-        : page('storm', 'keeper sailor v5', '가장 추운 밤, 난로가 꺼졌습니다. 염소 구름이가 문을 밀고 들어와 두 사람 사이에 누웠지요. 셋은 그렇게 아침을 기다렸습니다.', 'bleat'),
+        : page('storm', 'keeper sailor v5', '가장 추운 밤, 난로가 꺼졌습니다. 염소 구름이가 문을 밀고 들어와 두 사람 사이에 누웠지요. 셋은 그렇게 아침을 기다렸습니다.', 'jingle'),
     page('hill', 'v5 keeper sailor', scars(c) ? '부서진 곳마다 고드름이 자랐습니다. 그 아래에서 종소리가 납니다. 이제는 어디서 나는지 아는 소리입니다.' : '얼음이 풀리는 소리가 종소리와 섞입니다. 이제는 어디서 나는지 아는 소리입니다.', 'jingle'),
   ],
   choice: {

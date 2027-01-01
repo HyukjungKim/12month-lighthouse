@@ -79,11 +79,11 @@ try {
   await act(k, 'do:gather:wood'); await wait(500); const played = await k.page.evaluate(() => window.heard);
   assert.ok(played.some((x) => x.loop && x.s > 10 && x.peak > 0.02), '배경 소리'); assert.ok(played.some((x) => !x.loop && x.peak > 0.05), '효과음');
   // 음악: 그달의 곡이 흐르고, 음악만 따로 끌 수 있다
-  const tune = () => k.page.evaluate(() => ({ src: window.player.src, on: !window.player.paused, at: window.player.currentTime, broken: !!window.player.error }));
-  const t1 = await tune(); assert.ok(t1.src.includes('music-01') && t1.on && !t1.broken, '1월 곡'); await wait(600); assert.ok((await tune()).at > t1.at);
+  const tune = () => k.page.evaluate(() => ({ src: window.player.src, long: window.player.duration, on: !window.player.paused, at: window.player.currentTime, broken: !!window.player.error }));
+  const t1 = await tune(); assert.ok(t1.src.startsWith('blob:') && t1.long > 100 && t1.on && !t1.broken, JSON.stringify(t1)); assert.ok(await k.page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('music-01'))), '1월 곡'); await wait(600); assert.ok((await tune()).at > t1.at);
   const taps = () => k.page.evaluate(() => window.heard.length), quietly = await taps(); await click(k, 'sheet:menu'); await wait(150); assert.ok(await taps() > quietly, '누르는 소리');
   await click(k, 'quiet'); await wait(1300); assert.equal((await tune()).on, false); await click(k, 'quiet'); await wait(1300); assert.equal((await tune()).on, true); await k.page.locator('.sheet button[data-act="close"]').last().click(); console.log('✓ 그달의 곡이 흐르고, 음악만 따로 끄고 켤 수 있음');
-  await click(k, 'sheet:menu'); await click(k, 'mute'); await click(k, 'sheet:credits'); assert.ok(await k.page.locator('.credits li').count() >= 40); await shot(k, 'credits'); await k.page.locator('.sheet button[data-act="close"]').last().click(); await read(k);
+  await click(k, 'sheet:menu'); await click(k, 'mute'); await click(k, 'sheet:credits'); assert.ok(await k.page.locator('.credits li').count() >= 35); await shot(k, 'credits'); await k.page.locator('.sheet button[data-act="close"]').last().click(); await read(k);
   const before = await heard(); await act(k, 'do:gather:wood'); await wait(300); assert.equal(await heard(), before);
   await k.page.reload(); await k.page.locator('.play').waitFor(); await read(k); await act(k, 'do:undo'); await act(k, 'do:gather:wood'); await wait(300); assert.equal(await heard(), 0);
   const all = await k.page.evaluate(async () => { const src = await (await fetch(document.querySelector('script[src]').src)).text(), c = new AudioContext(), out = []; for (const m of new Set(src.match(/\/assets\/\w+-[\w-]+\.mp3|data:audio\/mpeg;base64,[\w+/=]+/g))) out.push((await c.decodeAudioData(await (await fetch(m)).arrayBuffer())).duration); return out; });

@@ -43,7 +43,9 @@ node tools/sounds.mjs <폴더>  # 위키미디어 공용의 원본을 받아 소
 
 ## 소리
 
-소리는 모두 [위키미디어 공용](https://commons.wikimedia.org/)의 퍼블릭 도메인과 CC0 녹음을 자르고 다듬은 것입니다. 만든 사람과 원본 링크는 `src/client/sound/credits.json`에 있고, 게임 메뉴의 "소리를 만든 사람들"에도 나옵니다. 소리를 더할 때는 `tools/sounds.mjs`의 목록에 넣어 라이선스를 함께 적습니다.
+소리는 [위키미디어 공용](https://commons.wikimedia.org/)의 퍼블릭 도메인과 CC0 녹음을 자르고 다듬은 것이고, 음악은 [PeriTune](https://peritune.com/)의 CC BY 4.0 곡입니다(PeriTune은 2026년 3월부터 조건이 바뀌었으니 그 전에 공개된 곡만 씁니다). 만든 사람과 원본 링크는 `src/client/sound/credits.json`에 있고, 게임 메뉴의 "소리를 만든 사람들"에도 나옵니다. 소리를 더할 때는 `tools/sounds.mjs`의 목록에 넣어 라이선스를 함께 적습니다.
+
+이야기 장면의 소리는 장면 배경(`SCENES`)이 정하고, 한 장에서 따로 낼 소리는 `story/`에서 `page(..., '소리')`로 적습니다.
 
 배경 소리와 폭풍 장면은 이미 지나간 날씨만 따릅니다. 이번 라운드 날씨는 섬지기의 비밀이라 소리로도 새면 안 됩니다.
 

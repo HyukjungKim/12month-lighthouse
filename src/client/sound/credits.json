@@ -1,5 +1,6 @@
 [
  {
+  "group": "효과음",
   "use": "나무 하기",
   "title": "Hitting wooden pole",
   "by": "stephan",
@@ -8,6 +9,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Hitting_wooden_pole.ogg"
  },
  {
+  "group": "효과음",
   "use": "돌 캐기",
   "title": "Grinding and tapping ro",
   "by": "stilgar",
@@ -16,6 +18,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Grinding_and_tapping_ro.ogg"
  },
  {
+  "group": "효과음",
   "use": "짓기",
   "title": "Tack tack tack",
   "by": "stephan",
@@ -24,6 +27,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Tack_tack_tack.ogg"
  },
  {
+  "group": "효과음",
   "use": "고치기",
   "title": "Sawing or winding something",
   "by": "stephan",
@@ -32,6 +36,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Sawing_or_winding_something.ogg"
  },
  {
+  "group": "효과음",
   "use": "고기잡이",
   "title": "Bathtub water splashes",
   "by": "gradha",
@@ -40,6 +45,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Bathtub_water_splashes.ogg"
  },
  {
+  "group": "효과음",
   "use": "교역",
   "title": "Shaking coins in palm",
   "by": "ezwa",
@@ -48,6 +54,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Shaking_coins_in_palm.ogg"
  },
  {
+  "group": "효과음",
   "use": "등대 켜기",
   "title": "Zzrrrp sizzle",
   "by": "stephan",
@@ -56,6 +63,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Zzrrrp_sizzle.ogg"
  },
  {
+  "group": "효과음",
   "use": "부탁 들어주기",
   "title": "Door knocker audio",
   "by": "Mx. Granger",
@@ -64,6 +72,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Door_knocker_audio.ogg"
  },
  {
+  "group": "효과음",
   "use": "보태기",
   "title": "Knocking on wood or door",
   "by": "stephan",
@@ -72,6 +81,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Knocking_on_wood_or_door.ogg"
  },
  {
+  "group": "효과음",
   "use": "라운드 끝",
   "title": "Ting",
   "by": "thore",
@@ -80,6 +90,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Ting.ogg"
  },
  {
+  "group": "효과음",
   "use": "책장 넘기기",
   "title": "Turning a page",
   "by": "planish",
@@ -88,6 +99,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg"
  },
  {
+  "group": "효과음",
   "use": "목표를 채웠을 때",
   "title": "Windchime",
   "by": "stephan",
@@ -96,6 +108,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Windchime.ogg"
  },
  {
+  "group": "효과음",
   "use": "종소리",
   "title": "Striking a bell 15cm large",
   "by": "stephan",
@@ -104,6 +117,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Striking_a_bell_15cm_large.ogg"
  },
  {
+  "group": "효과음",
   "use": "등대의 무적",
   "title": "Original foghorn at East Brother Island Lighthouse",
   "by": "Elwood P. Dowd",
@@ -112,6 +126,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Original_foghorn_at_East_Brother_Island_Lighthouse.ogg"
  },
  {
+  "group": "효과음",
   "use": "천둥",
   "title": "Storm thunderbolts",
   "by": "stephan",
@@ -120,6 +135,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Storm_thunderbolts.ogg"
  },
  {
+  "group": "효과음",
   "use": "건물이 부서질 때",
   "title": "Clonk debris falling off table",
   "by": "stephan",
@@ -128,6 +144,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Clonk_debris_falling_off_table.ogg"
  },
  {
+  "group": "효과음",
   "use": "돌풍",
   "title": "帕卡颱風逼近下的風聲",
   "by": "胡蘿蔔",
@@ -136,6 +153,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:%E5%B8%95%E5%8D%A1%E9%A2%B1%E9%A2%A8%E9%80%BC%E8%BF%91%E4%B8%8B%E7%9A%84%E9%A2%A8%E8%81%B2.ogg"
  },
  {
+  "group": "배경 소리",
   "use": "파도",
   "title": "On a pebble beach",
   "by": "earthcalling",
@@ -144,6 +162,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:On_a_pebble_beach.ogg"
  },
  {
+  "group": "배경 소리",
   "use": "비",
   "title": "Rain (1)",
   "by": "ezwa",
@@ -152,6 +171,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Rain_(1).ogg"
  },
  {
+  "group": "배경 소리",
   "use": "바람",
   "title": "帕卡颱風逼近下的風聲",
   "by": "胡蘿蔔",
@@ -160,11 +180,201 @@
   "page": "https://commons.wikimedia.org/wiki/File:%E5%B8%95%E5%8D%A1%E9%A2%B1%E9%A2%A8%E9%80%BC%E8%BF%91%E4%B8%8B%E7%9A%84%E9%A2%A8%E8%81%B2.ogg"
  },
  {
+  "group": "배경 소리",
   "use": "갈매기",
   "title": "Gull 1",
   "by": "avphillips",
   "license": "퍼블릭 도메인",
   "licenseUrl": "",
   "page": "https://commons.wikimedia.org/wiki/File:Gull_1.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "단추 누르기",
+  "title": "Mechanical tack",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Mechanical_tack.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "창 열기",
+  "title": "Turning a page",
+  "by": "planish",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "창 닫기",
+  "title": "Knocking on wood or door",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Knocking_on_wood_or_door.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "할 수 없을 때",
+  "title": "Hitting wooden pole",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Hitting_wooden_pole.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "시작",
+  "title": "Windchime",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Windchime.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "섬을 나갈 때",
+  "title": "Striking a bell 15cm large",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Striking_a_bell_15cm_large.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "동료가 왔을 때",
+  "title": "Door knocker audio",
+  "by": "Mx. Granger",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.ko",
+  "page": "https://commons.wikimedia.org/wiki/File:Door_knocker_audio.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "마음을 펼칠 때",
+  "title": "Ting",
+  "by": "thore",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Ting.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "일기를 펼칠 때",
+  "title": "Turning a page",
+  "by": "planish",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "방울",
+  "title": "Soothing jingling little bells ambience",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Soothing_jingling_little_bells_ambience.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "쇠붙이",
+  "title": "Ting",
+  "by": "thore",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Ting.ogg"
+ },
+ {
+  "group": "효과음",
+  "use": "삐걱임",
+  "title": "Squeaky door",
+  "by": "leonmire",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Squeaky_door.ogg"
+ },
+ {
+  "group": "배경 소리",
+  "use": "난롯불",
+  "title": "Dry grass burning in open fireplace",
+  "by": "ezwa",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Dry_grass_burning_in_open_fireplace.ogg"
+ },
+ {
+  "group": "배경 소리",
+  "use": "얼음",
+  "title": "Bones breaking wood fire ice crackling",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Bones_breaking_wood_fire_ice_crackling.ogg"
+ },
+ {
+  "group": "배경 소리",
+  "use": "배에 닿는 물결",
+  "title": "Boat by a wharf 1",
+  "by": "ezwa",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Boat_by_a_wharf_1.ogg"
+ },
+ {
+  "group": "배경 소리",
+  "use": "똑딱임",
+  "title": "Mechanical tack",
+  "by": "stephan",
+  "license": "퍼블릭 도메인",
+  "licenseUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Mechanical_tack.ogg"
+ },
+ {
+  "group": "음악",
+  "use": "첫 화면",
+  "title": "Gentle Theme",
+  "by": "PeriTune",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.ko",
+  "page": "https://peritune.com/blog/2018/04/24/gentle_theme/"
+ },
+ {
+  "group": "음악",
+  "use": "1월",
+  "title": "Pale Warmth",
+  "by": "PeriTune",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.ko",
+  "page": "https://peritune.com/blog/2024/12/05/pale_warmth/"
+ },
+ {
+  "group": "음악",
+  "use": "2월",
+  "title": "Snowy Day4",
+  "by": "PeriTune",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.ko",
+  "page": "https://peritune.com/blog/2020/12/04/snowy_day4/"
+ },
+ {
+  "group": "음악",
+  "use": "3월",
+  "title": "Poema2",
+  "by": "PeriTune",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.ko",
+  "page": "https://peritune.com/blog/2020/11/13/poema2/"
+ },
+ {
+  "group": "음악",
+  "use": "일기를 쓰는 밤",
+  "title": "Music-box Gentle2",
+  "by": "PeriTune",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.ko",
+  "page": "https://peritune.com/blog/2017/09/19/music-box_gentle2/"
  }
 ]
